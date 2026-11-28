@@ -7,6 +7,7 @@ import Llamado from '../../components/Llamado.astro';
 import Icono from '../../components/Icono.astro';
 import Compartir from '../../components/Compartir.astro';
 import { formatearPrecio, canales, atributosCanal, esVisible } from '../../utils';
+import { TEMPORADA } from '../../config';
 
 export async function getStaticPaths() {
   const productos = await getCollection('productos', esVisible);
@@ -14,7 +15,7 @@ export async function getStaticPaths() {
 }
 
 const { producto } = Astro.props;
-const { nombre, resumen, fotos, modelo, precio, categoria, material, dimensiones, colores, disponible, edicionLimitada } = producto.data;
+const { nombre, resumen, fotos, modelo, precio, categoria, material, dimensiones, colores, disponible, edicionLimitada, temporada } = producto.data;
 const { Content } = await render(producto);
 const mensaje = `Hola, Prismatix. Me interesa "${nombre}" (${Astro.url.href}).\n\n¿Me pueden dar más información?`;
 // WhatsApp primero, luego Instagram y Facebook. Aquí no se ofrece el correo
@@ -55,6 +56,7 @@ const [principalRegalo] = canales(`Para regalo: ${nombre}`, mensajeRegalo);
 
     <div class="producto__info">
       {edicionLimitada && <span class="edicion-limitada">Edición limitada</span>}
+      {temporada === TEMPORADA.id && <span class="edicion-navidad">Edición navideña</span>}
       <h1>{nombre}</h1>
       <p class="precio">{formatearPrecio(precio)}</p>
       <p class="resumen">{resumen}</p>

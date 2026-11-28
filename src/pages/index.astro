@@ -7,6 +7,7 @@ import Destello from '../components/Destello.astro';
 import Llamado from '../components/Llamado.astro';
 import TuIdea from '../components/TuIdea.astro';
 import TarjetaIdea from '../components/TarjetaIdea.astro';
+import BannerNavidad from '../components/BannerNavidad.astro';
 import { SITIO, CATEGORIAS, ESENCIA, TEMPORADA } from '../config';
 import { esVisible } from '../utils';
 
@@ -56,8 +57,8 @@ const copos = Array.from({ length: 18 }, (_, i) => ({
         <a href="#catalogo" class="boton boton--secundario">Ver la colección</a>
       </div>
       <div class="portada__acciones solo-navidad">
-        <a href="#catalogo" class="boton">Ver regalos</a>
-        <a href="#tu-idea" class="boton boton--secundario">Cuéntanos tu idea</a>
+        <a href="/navidad" class="boton">Ver el catálogo de Navidad</a>
+        <a href="#catalogo" class="boton boton--secundario">Ver regalos</a>
       </div>
     </div>
 
@@ -65,7 +66,11 @@ const copos = Array.from({ length: 18 }, (_, i) => ({
     {lineas.length > 1 && (
       <nav class="contenedor portada__lineas" aria-label="Líneas de producto">
         {lineas.map((c) => (
-          <a href={`/?linea=${encodeURIComponent(c.nombre)}#catalogo`} data-ir-linea={c.nombre}>
+          <a
+            href={`/?linea=${encodeURIComponent(c.nombre)}#catalogo`}
+            data-ir-linea={c.nombre}
+            class:list={{ 'solo-navidad': 'temporada' in c }}
+          >
             <Icono nombre={c.icono} tamano={26} />
             <span>{c.nombre}</span>
           </a>
@@ -73,6 +78,8 @@ const copos = Array.from({ length: 18 }, (_, i) => ({
       </nav>
     )}
   </section>
+
+  <BannerNavidad />
 
   <section class="esencia" aria-labelledby="titulo-esencia">
     <div class="contenedor esencia__rejilla">
@@ -111,7 +118,12 @@ const copos = Array.from({ length: 18 }, (_, i) => ({
           Todo <span class="linea__cuenta">{productos.length}</span>
         </button>
         {lineas.map((c) => (
-          <button type="button" class="linea" data-filtro={c.nombre} aria-pressed="false">
+          <button
+            type="button"
+            class:list={['linea', { 'solo-navidad': 'temporada' in c }]}
+            data-filtro={c.nombre}
+            aria-pressed="false"
+          >
             <Icono nombre={c.icono} tamano={20} />
             {c.nombre} <span class="linea__cuenta">{cuantos(c.nombre)}</span>
           </button>

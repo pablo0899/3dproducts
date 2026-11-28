@@ -263,6 +263,7 @@
   </form>
 </dialog>
 
+<script src="catalogo.js"></script>
 <script>
 'use strict';
 // Seguimiento de pedidos: cliente, contacto (celular, Instagram o correo), productos con cantidad y precio, pagos (el primero es el
@@ -275,13 +276,8 @@ const LOCAL = 'prismatix-pedidos-v1';
 const ESTADOS = { nuevo: 'Por empezar', proceso: 'En proceso', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' };
 const METODOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', otro: 'Otro' };
 // Productos del catálogo (src/content/productos) para sugerir nombre y precio
-const CATALOGO = [
-  { producto: 'Tu mascota en miniatura', precio: 300 },
-  { producto: 'Funda de micrófono con tu logo', precio: 220 },
-  { producto: 'Llavero GTA VI · Vice City', precio: 80 },
-  { producto: 'Llavero GTA VI · Vice City con texto', precio: 85 },
-  { producto: 'Soporte para control GTA VI', precio: 300 },
-];
+// Precios por pieza de catalogo.js (catálogo de Navidad y colección), para sugerir nombre y precio
+const CATALOGO = (window.CATALOGO_PRISMATIX || []).flatMap((g) => g.items.map((i) => ({ producto: i.n, precio: i.u })));
 const $ = (s) => document.querySelector(s);
 
 let doc = null;

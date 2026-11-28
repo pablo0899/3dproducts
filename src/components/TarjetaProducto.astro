@@ -9,6 +9,7 @@ interface Props {
 
 const { producto } = Astro.props;
 const { nombre, resumen, fotos, precio, categoria, modelo, disponible, temporada, regalo, edicionLimitada } = producto.data;
+const navidena = temporada === TEMPORADA.id;
 ---
 
 <a
@@ -34,10 +35,11 @@ const { nombre, resumen, fotos, precio, categoria, modelo, disponible, temporada
       </span>
     )}
     {modelo && <span class="tarjeta__badge">360°</span>}
-    {!disponible && <span class:list={['tarjeta__agotado', { 'tarjeta__agotado--derecha': edicionLimitada }]}>Agotado</span>}
-    {(edicionLimitada || (regalo && disponible)) && (
+    {!disponible && <span class:list={['tarjeta__agotado', { 'tarjeta__agotado--derecha': edicionLimitada || navidena }]}>Agotado</span>}
+    {(edicionLimitada || navidena || (regalo && disponible)) && (
       <span class="tarjeta__etiquetas">
         {edicionLimitada && <span class="edicion-limitada">Edición limitada</span>}
+        {navidena && <span class="edicion-navidad" title="Edición navideña">Navidad</span>}
         {regalo && disponible && <span class="tarjeta__regalo solo-navidad">Regalo ideal</span>}
       </span>
     )}

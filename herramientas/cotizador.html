@@ -102,6 +102,35 @@
   .barra-precio small { display: block; color: rgb(253 251 247 / 0.75); font-size: 0.75rem; }
   .barra-precio .t { font-family: var(--display); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
+
+  /* Modos: pedido del catálogo o pieza a la medida */
+  .modos { display: inline-flex; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 999px; background: rgb(253 251 247 / 0.1); }
+  .modo { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: rgb(253 251 247 / 0.8); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+  .modo[aria-pressed='true'] { background: var(--marfil); color: var(--ciruela); }
+  body:not([data-modo='medida']) #modo-medida, body:not([data-modo='medida']) #barra-medida, body:not([data-modo='medida']) .sub--medida { display: none; }
+  body[data-modo='medida'] #modo-catalogo, body[data-modo='medida'] #barra-catalogo, body[data-modo='medida'] .sub--catalogo { display: none; }
+  #modo-catalogo { padding-top: 8px; }
+
+  .buscar { width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 999px; background: var(--blanco); font-size: 16px; }
+  #pc-lista { max-height: 340px; overflow-y: auto; margin-inline: -4px; padding: 0 4px 4px; overscroll-behavior: contain; }
+  #pc-lista .rotulo { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--blanco); }
+  .grupo-cat { margin-bottom: 8px; }
+  .producto-cat { flex-wrap: wrap; row-gap: 0; min-height: 44px; padding: 6px 14px; text-align: left; }
+  .producto-cat small { flex-basis: 100%; order: 1; }
+  .chip.per::after { content: 'Nombre'; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: rgb(216 58 107 / 0.12); color: #A8264F; font-size: 0.7rem; font-weight: 600; }
+  .enlace-borrar { border: 0; background: none; color: var(--suave); font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; min-height: 40px; }
+  .linea-ped { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--hundido); }
+  .linea-ped__fila { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .linea-ped__nm { font-weight: 600; }
+  .linea-ped__nm small { display: block; color: var(--suave); font-weight: 400; font-size: 0.8rem; }
+  .linea-ped textarea, .linea-ped .texto { width: 100%; padding: 8px 10px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 10px; background: var(--blanco); font: inherit; font-size: 16px; }
+  .linea-ped textarea { min-height: 84px; resize: vertical; }
+  .linea-ped label > span { display: block; margin-bottom: 3px; color: var(--suave); font-size: 0.75rem; }
+  .linea-ped .cantidad { margin-top: 0; }
+  .quitar { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--suave); font-size: 1.3rem; cursor: pointer; }
+  .ln small { display: block; color: var(--suave); font-size: 0.78rem; }
+  .ln.pista-ln { color: #A8264F; font-size: 0.8rem; }
+
   @media (min-width: 900px) {
     .rejilla { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
     .ticket { position: sticky; top: 16px; }
@@ -126,11 +155,54 @@
       <a href="nombres.html">Nombres</a>
     </nav>
     <h1>Cotizador</h1>
-    <p class="sub">Piezas en la Centauri Carbon 2 Combo. Activa lo que aplica a este pedido y apaga con el interruptor lo que no quieras cobrar.</p>
+    <p class="sub sub--catalogo">Pedidos con los precios del catálogo de Navidad y de la colección. Los paquetes se combinan solos para dar el precio más bajo.</p>
+    <p class="sub sub--medida">Piezas en la Centauri Carbon 2 Combo. Activa lo que aplica a este pedido y apaga con el interruptor lo que no quieras cobrar.</p>
+    <div class="modos" role="group" aria-label="Tipo de cotización">
+      <button type="button" class="modo" data-modo="catalogo">Pedido del catálogo</button>
+      <button type="button" class="modo" data-modo="medida">Pieza a la medida</button>
+    </div>
   </div>
 </header>
 
 <main class="contenedor">
+  <section id="modo-catalogo" aria-label="Pedido del catálogo">
+    <div class="rejilla">
+      <div class="col">
+        <section class="capa">
+          <div class="cabeza"><div><span class="num-capa">Paso 1</span><h2>Agrega productos</h2></div></div>
+          <div class="cuerpo">
+            <input class="buscar" id="pc-buscar" type="search" placeholder="Buscar: gingerbread, esfera, pino…" aria-label="Buscar producto" autocomplete="off">
+            <div id="pc-lista"></div>
+          </div>
+        </section>
+        <section class="capa">
+          <div class="cabeza"><div><span class="num-capa">Paso 2</span><h2>El pedido</h2></div><button type="button" class="enlace-borrar" id="pc-vaciar">Vaciar</button></div>
+          <div class="cuerpo" id="pc-lineas"></div>
+        </section>
+        <section class="capa">
+          <div class="cabeza"><div><span class="num-capa">Paso 3</span><h2>Envío, descuento y anticipo</h2></div></div>
+          <div class="cuerpo" id="pc-ajustes"></div>
+        </section>
+      </div>
+
+      <aside class="ticket" aria-live="polite">
+        <div class="tk-arriba">
+          <div class="rotulo"><span>Total del pedido</span><span id="pc-piezas"></span></div>
+          <div class="total" id="pc-total">$0</div>
+          <div class="por-pieza" id="pc-anticipo"></div>
+        </div>
+        <div class="lineas" id="pc-ticket"></div>
+        <div class="tk-pie">
+          <button class="boton" id="pc-copiar">Copiar para WhatsApp</button>
+          <label class="sw"><input type="checkbox" id="pc-con-nombres" checked> Incluir los nombres en el mensaje</label>
+          <div class="aviso" id="pc-toast" role="status"></div>
+        </div>
+        <p class="nota">El pedido se guarda en este navegador hasta que lo vacíes.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="modo-medida" aria-label="Pieza a la medida">
   <div class="atajos">
     <span>Atajos</span>
     <button class="chip" data-preset="all">Cobrar todo</button>
@@ -176,9 +248,14 @@
       <li>Envíos, NFC, pinturas y empaques son estimados. Ajústalos a tus cotizaciones reales.</li>
     </ul>
   </details>
+  </section>
 </main>
 
-<div class="barra-precio">
+<div class="barra-precio" id="barra-catalogo">
+  <div><small>Total del pedido</small><div class="t" id="pc-bar-total">$0</div></div>
+  <div style="text-align:right"><small id="pc-bar-piezas"></small><small id="pc-bar-anticipo"></small></div>
+</div>
+<div class="barra-precio" id="barra-medida">
   <div><small>Precio al cliente</small><div class="t" id="bar-total">$0</div></div>
   <div style="text-align:right"><small id="bar-pp"></small><small id="bar-gain"></small></div>
 </div>
@@ -413,6 +490,230 @@ document.addEventListener('input', (e) => {
 });
 function toast(m) { const el = $('toast'); el.textContent = m; setTimeout(() => (el.textContent = ''), 2500); }
 render();
+})();
+</script>
+<script src="catalogo.js"></script>
+<script>
+'use strict';
+// Modo "Pedido del catálogo": suma un pedido con los precios de catalogo.js. Los renglones del mismo
+// producto se juntan para los paquetes (ej. 11 + 6 + 8 gingerbread = 25 → 2 de 12 + 1 suelto).
+(function () {
+const KEY = 'prismatix-pedido-catalogo-v1';
+const KEY_MODO = 'prismatix-cotizador-modo';
+const GRUPOS = window.CATALOGO_PRISMATIX || [];
+const PROD = new Map(GRUPOS.flatMap((g) => g.items.map((i) => [i.id, i])));
+const ENVIOS = { mano: { n: 'Entrega en mano', p: 0 }, local: { n: 'Envío local Xalapa', p: 60 }, otro: { n: 'Otro envío', p: 0 } };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const num = (v, d = 0) => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? x : d; };
+const pesos = (v) => '$' + Math.round(v).toLocaleString('es-MX');
+const plural = (n, s, p) => `${n} ${n === 1 ? s : p || s + 's'}`;
+const sinAcentos = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const nuevo = () => ({ lineas: [], envio: 'mano', envioOtro: 0, descuento: 0, anticipo: 'auto' });
+let P;
+try { P = Object.assign(nuevo(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch { P = nuevo(); }
+P.lineas = P.lineas.filter((l) => PROD.has(l.id));
+const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
+
+// ── Modo ──
+let modo = 'catalogo';
+try { modo = localStorage.getItem(KEY_MODO) || 'catalogo'; } catch {}
+function ponerModo(m) {
+  modo = m;
+  document.body.dataset.modo = m;
+  document.querySelectorAll('.modo').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m)));
+  try { localStorage.setItem(KEY_MODO, m); } catch {}
+}
+document.querySelectorAll('.modo').forEach((b) => b.addEventListener('click', () => ponerModo(b.dataset.modo)));
+ponerModo(modo);
+
+// ── Precio más bajo para exactamente q piezas, combinando paquetes (programación dinámica) ──
+function mejorPrecio(prod, q) {
+  const packs = [[1, prod.u], ...(prod.packs || [])];
+  const costo = [0], paso = [null];
+  for (let k = 1; k <= q; k++) {
+    costo[k] = Infinity;
+    for (const [n, p] of packs) if (n <= k && costo[k - n] + p < costo[k]) { costo[k] = costo[k - n] + p; paso[k] = n; }
+  }
+  const usados = {};
+  for (let k = q; k > 0; k -= paso[k]) usados[paso[k]] = (usados[paso[k]] || 0) + 1;
+  const desglose = Object.entries(usados).sort((a, b) => b[0] - a[0]).map(([n, veces]) => {
+    n = +n;
+    return n === 1
+      ? `${plural(veces, 'suelta', 'sueltas')} × ${pesos(prod.u)}`
+      : `${veces} × paquete de ${n} (${pesos(packs.find((x) => x[0] === n)[1])})`;
+  });
+  return { total: costo[q], desglose };
+}
+// Si llevar algunas piezas más cuesta lo mismo o menos, se avisa (ej. 11 gingerbread cuestan más que 12)
+function pista(prod, q) {
+  if (!prod.packs) return '';
+  const max = Math.max(...prod.packs.map((x) => x[0]));
+  const ahora = mejorPrecio(prod, q).total;
+  for (let m = q + 1; m < q + max; m++) {
+    const t = mejorPrecio(prod, m).total;
+    if (t <= ahora) return `Con ${m} piezas pagarían ${pesos(t)}${t < ahora ? ', menos que con ' + q : ', lo mismo'}.`;
+  }
+  return '';
+}
+
+const nombresDe = (l) => (l.nombres || '').split(/\r?\n/).map((x) => x.replace(/^\s*\d+\s*[.)-]?\s*/, '').trim()).filter(Boolean);
+const cantidadDe = (l) => { const n = nombresDe(l).length; return PROD.get(l.id).per && n ? n : Math.max(1, Math.round(num(l.q, 1))); };
+const precios = (prod) => `${pesos(prod.u)} c/u${(prod.packs || []).map(([n, p]) => ` · ${n} por ${pesos(p)}`).join('')}`;
+
+// ── Lista de productos ──
+function pintarLista() {
+  const filtro = sinAcentos($('pc-buscar').value.trim());
+  $('pc-lista').innerHTML = GRUPOS.map((g) => {
+    const items = g.items.filter((i) => !filtro || sinAcentos(i.n + ' ' + (i.nota || '')).includes(filtro));
+    if (!items.length) return '';
+    return `<div class="rotulo">${esc(g.grupo)}</div><div class="chips grupo-cat">${items.map((i) =>
+      `<button type="button" class="chip producto-cat${i.per ? ' per' : ''}" data-agregar="${i.id}">${esc(i.n)}<small>${precios(i)}</small></button>`).join('')}</div>`;
+  }).join('') || '<div class="vacia">No hay productos con ese nombre.</div>';
+}
+
+// ── Renglones del pedido ──
+function pintarLineas() {
+  $('pc-lineas').innerHTML = P.lineas.length ? P.lineas.map((l, i) => {
+    const prod = PROD.get(l.id);
+    const fijo = prod.per && nombresDe(l).length ? 'disabled' : '';
+    return `<div class="linea-ped" data-i="${i}">
+      <div class="linea-ped__fila">
+        <div class="linea-ped__nm">${esc(prod.n)}<small>${precios(prod)}${prod.nota ? ' · ' + esc(prod.nota) : ''}</small></div>
+        <button type="button" class="quitar" data-quitar="${i}" aria-label="Quitar ${esc(prod.n)}">×</button>
+      </div>
+      ${prod.per ? `<label><span>Nombres, uno por renglón (cada nombre es una pieza)</span><textarea data-campo="nombres" data-i="${i}" placeholder="Ana&#10;Luis">${esc(l.nombres || '')}</textarea></label>` : ''}
+      <div class="cantidad">
+        <span class="rotulo">Piezas</span>
+        <button type="button" data-mas="${i}" data-d="-1" aria-label="Menos" ${fijo}>−</button>
+        <input class="num" type="number" min="1" inputmode="numeric" data-campo="q" data-i="${i}" value="${cantidadDe(l)}" ${fijo ? 'readonly' : ''} aria-label="Piezas">
+        <button type="button" data-mas="${i}" data-d="1" aria-label="Más" ${fijo}>+</button>
+      </div>
+      <label><span>Nota (modelo, color, entrega)</span><input class="texto" type="text" data-campo="nota" data-i="${i}" value="${esc(l.nota || '')}" placeholder="Ej. osos, para el viernes"></label>
+    </div>`;
+  }).join('') : '<div class="vacia">Toca un producto arriba para agregarlo.</div>';
+}
+
+function pintarAjustes() {
+  const tienePer = P.lineas.some((l) => PROD.get(l.id).per);
+  const env = Object.entries(ENVIOS).map(([k, v]) => `<button type="button" class="chip" aria-pressed="${P.envio === k}" data-envio="${k}">${v.n}${k === 'local' ? `<small>${pesos(v.p)}</small>` : ''}</button>`).join('');
+  const ant = [['auto', `Automático (${tienePer ? 70 : 50} %)`], ['50', '50 %'], ['70', '70 %'], ['100', 'Pago completo']]
+    .map(([k, n]) => `<button type="button" class="chip" aria-pressed="${P.anticipo === k}" data-anticipo="${k}">${n}</button>`).join('');
+  $('pc-ajustes').innerHTML = `<div class="rotulo">Entrega</div><div class="chips">${env}</div>
+    ${P.envio === 'otro' ? `<label class="fld"><span>Costo del envío ($)</span><input type="number" min="0" inputmode="decimal" data-campo="envioOtro" value="${P.envioOtro}"></label>` : ''}
+    <label class="fld"><span>Descuento ($)</span><input type="number" min="0" inputmode="decimal" data-campo="descuento" value="${P.descuento}"></label>
+    <div class="rotulo">Anticipo para apartar</div><div class="chips">${ant}</div>
+    <p class="pista">Catálogo: 50 % de anticipo y 70 % si lleva personalizados. Los paquetes se combinan por producto aunque vayan en renglones distintos.</p>`;
+}
+
+// ── Cuentas ──
+function calcular() {
+  const porProd = new Map();
+  P.lineas.forEach((l) => {
+    const q = cantidadDe(l);
+    const g = porProd.get(l.id) || { prod: PROD.get(l.id), q: 0, lineas: [] };
+    g.q += q; g.lineas.push({ ...l, q }); porProd.set(l.id, g);
+  });
+  const grupos = [...porProd.values()].map((g) => ({ ...g, ...mejorPrecio(g.prod, g.q), pista: pista(g.prod, g.q) }));
+  const productos = grupos.reduce((a, g) => a + g.total, 0);
+  const piezas = grupos.reduce((a, g) => a + g.q, 0);
+  const envio = P.envio === 'local' ? ENVIOS.local.p : P.envio === 'otro' ? num(P.envioOtro) : 0;
+  const descuento = Math.min(num(P.descuento), productos);
+  const total = productos - descuento + envio;
+  const tienePer = grupos.some((g) => g.prod.per);
+  const pct = P.anticipo === 'auto' ? (tienePer ? 70 : 50) : +P.anticipo;
+  const anticipo = Math.min(total, Math.ceil(total * pct / 100));
+  return { grupos, productos, piezas, envio, descuento, total, pct, anticipo, resta: total - anticipo };
+}
+
+function pintarTicket() {
+  const c = calcular();
+  $('pc-ticket').innerHTML = c.grupos.length ? c.grupos.map((g) =>
+    `<div class="ln"><span>${g.q} × ${esc(g.prod.n)}<small>${g.desglose.join(' + ')}</small></span><b>${pesos(g.total)}</b></div>` +
+    (g.pista ? `<div class="ln pista-ln"><span>${esc(g.pista)}</span></div>` : '')).join('') +
+    (c.descuento ? `<div class="ln"><span>Descuento</span><b>−${pesos(c.descuento)}</b></div>` : '') +
+    (c.envio ? `<div class="ln"><span>${P.envio === 'local' ? 'Envío local' : 'Envío'}</span><b>${pesos(c.envio)}</b></div>` : '') +
+    `<div class="ln suma"><span>Total</span><b>${pesos(c.total)}</b></div>` +
+    `<div class="ln"><span>Anticipo ${c.pct} %</span><b>${pesos(c.anticipo)}</b></div>` +
+    `<div class="ln suma limpio"><span>Resta al entregar</span><b>${pesos(c.resta)}</b></div>`
+    : '<div class="vacia">Aún no hay productos.</div>';
+  const piezas = c.piezas ? plural(c.piezas, 'pieza') : '';
+  $('pc-total').textContent = pesos(c.total);
+  $('pc-bar-total').textContent = pesos(c.total);
+  $('pc-piezas').textContent = piezas;
+  $('pc-bar-piezas').textContent = piezas;
+  $('pc-anticipo').textContent = c.total ? `Anticipo ${pesos(c.anticipo)} · resta ${pesos(c.resta)}` : '';
+  $('pc-bar-anticipo').textContent = c.total ? `Anticipo ${pesos(c.anticipo)}` : '';
+  guardar();
+  return c;
+}
+
+function todo() { pintarLineas(); pintarAjustes(); pintarTicket(); }
+
+// ── Eventos (solo dentro del modo catálogo, para no cruzarse con el otro cotizador) ──
+const raiz = $('modo-catalogo');
+raiz.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.agregar) {
+    P.lineas.push({ id: b.dataset.agregar, q: 1, nombres: '', nota: '' });
+    todo();
+    const ultimo = $('pc-lineas').lastElementChild;
+    ultimo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    (ultimo.querySelector('textarea') || ultimo.querySelector('[data-campo="q"]')).focus({ preventScroll: true });
+    toast('Agregado: ' + PROD.get(b.dataset.agregar).n);
+  }
+  if (b.dataset.quitar) { P.lineas.splice(+b.dataset.quitar, 1); todo(); }
+  if (b.dataset.mas) { const l = P.lineas[+b.dataset.mas]; l.q = Math.max(1, cantidadDe(l) + +b.dataset.d); todo(); }
+  if (b.dataset.envio) { P.envio = b.dataset.envio; todo(); }
+  if (b.dataset.anticipo) { P.anticipo = b.dataset.anticipo; todo(); }
+  if (b.id === 'pc-vaciar' && P.lineas.length && confirm('¿Vaciar el pedido?')) { P = nuevo(); todo(); }
+  if (b.id === 'pc-copiar') copiar();
+});
+raiz.addEventListener('input', (e) => {
+  const t = e.target, campo = t.dataset.campo; if (!campo) return;
+  if (t.dataset.i !== undefined) {
+    const l = P.lineas[+t.dataset.i];
+    l[campo] = campo === 'q' ? Math.max(1, Math.round(num(t.value, 1))) : t.value;
+    if (campo === 'nombres') {
+      // Actualiza el contador sin repintar el renglón, para no perder el cursor
+      const caja = t.closest('.linea-ped'), con = nombresDe(l).length > 0;
+      const q = caja.querySelector('[data-campo="q"]');
+      q.value = cantidadDe(l); q.readOnly = con;
+      caja.querySelectorAll('[data-mas]').forEach((x) => (x.disabled = con));
+    }
+  } else P[campo] = num(t.value);
+  pintarTicket();
+});
+$('pc-buscar').addEventListener('input', pintarLista);
+
+// Este texto lo lee el cliente: no menciona cómo se fabrican las piezas
+function copiar() {
+  const c = calcular();
+  if (!c.grupos.length) { toast('Agrega al menos un producto'); return; }
+  const conNombres = $('pc-con-nombres').checked;
+  let txt = 'Tu pedido Prismatix\n\n';
+  c.grupos.forEach((g) => {
+    txt += `• ${g.q} × ${g.prod.n}: ${pesos(g.total)}\n`;
+    if (g.desglose.some((d) => d.includes('paquete'))) txt += `  (${g.desglose.join(' + ')})\n`;
+    if (conNombres) g.lineas.forEach((l) => {
+      const ns = nombresDe(l);
+      if (ns.length || l.nota) txt += `  ${l.nota ? l.nota + (ns.length ? ` (${ns.length})` : '') + (ns.length ? ': ' : '') : ''}${ns.join(', ')}\n`;
+    });
+  });
+  txt += '\n';
+  if (c.descuento) txt += `Descuento: −${pesos(c.descuento)}\n`;
+  if (c.envio) txt += `Envío: ${pesos(c.envio)}\n`;
+  txt += `Total: ${pesos(c.total)}\n`;
+  if (c.pct < 100) txt += `Anticipo para apartar (${c.pct} %): ${pesos(c.anticipo)}\nResta al entregar: ${pesos(c.resta)}\n`;
+  navigator.clipboard.writeText(txt.trim()).then(() => toast('Pedido copiado'), () => toast('No se pudo copiar'));
+}
+function toast(m) { const el = $('pc-toast'); el.textContent = m; clearTimeout(toast.t); toast.t = setTimeout(() => (el.textContent = ''), 2500); }
+
+pintarLista();
+todo();
+// Para pruebas automáticas
+window.pedidoCatalogo = { get P() { return P; }, calcular, mejorPrecio, todo };
 })();
 </script>
 </body>

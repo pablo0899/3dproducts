@@ -66,7 +66,7 @@ const pasos = [
       <label>
         <span>¿Qué te gustaría crear?</span>
         <select name="linea">
-          {lineas.map((c) => <option>{c.nombre}</option>)}
+          {lineas.map((c) => <option class:list={{ 'solo-navidad': 'temporada' in c }}>{c.nombre}</option>)}
           <option selected>Otra idea</option>
         </select>
       </label>

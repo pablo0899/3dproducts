@@ -1,0 +1,236 @@
+---
+// Catálogo de Navidad: la versión web del PDF. Cada página es una imagen con sus botones
+// "Ordena aquí" encima (zonas tocables en la misma posición) y, debajo, los mismos pedidos
+// como botones grandes para el pulgar. Fuera de temporada (al compilar) redirige a la portada.
+import Base from '../layouts/Base.astro';
+import Icono from '../components/Icono.astro';
+import Destello from '../components/Destello.astro';
+import { TEMPORADA } from '../config';
+import { canales, atributosCanal } from '../utils';
+import { CATALOGO_NAVIDAD, PAGINAS, GUIA, mensajeNavidad, etiquetaPedido } from '../data/navidad';
+
+const hoy = new Date().toISOString().slice(0, 10);
+if (hoy > TEMPORADA.hasta) return Astro.redirect('/');
+
+const asunto = 'Catálogo de Navidad';
+const canal = (nombre: string) => canales(asunto, mensajeNavidad(nombre))[0];
+const general = canales(asunto, '¡Hola Prismatix! Vi el catálogo de Navidad y quiero hacer un pedido.')[0];
+const indice = PAGINAS.filter((p) => p.seccion);
+---
+
+<Base
+  titulo={CATALOGO_NAVIDAD.titulo}
+  descripcion="Esferas con su nombre, gingerbread, Sagrada Familia, pinos, renos, aretes y una aldea para armar. Pide la pieza que te guste por WhatsApp."
+  imagen="/navidad/og.jpg"
+  barra={false}
+>
+  <section class="cabeza seccion-oscura">
+    <div class="contenedor cabeza__fila">
+      <div class="cabeza__texto">
+        <p class="titulo-seccion">Temporada de regalos</p>
+        <h1>Catálogo de Navidad <span>2026</span></h1>
+        <p class="cabeza__sub">
+          Esferas con su nombre, galletas de jengibre, pinos, renos, aretes y una aldea para armar. Toca
+          «Ordena aquí» en la pieza que te guste y te llega el mensaje listo por {general.nombre}.
+        </p>
+        <div class="cabeza__acciones">
+          <a class="boton" {...atributosCanal(general)}>
+            {general.id !== 'correo' && <Icono nombre={general.id} tamano={20} />}
+            Pedir por {general.nombre}
+          </a>
+          <a class="boton boton--secundario" href={CATALOGO_NAVIDAD.pdf} download>
+            Descargar PDF <span class="cabeza__peso">{CATALOGO_NAVIDAD.pdfPeso}</span>
+          </a>
+        </div>
+      </div>
+      <img
+        class="cabeza__portada"
+        src={CATALOGO_NAVIDAD.portada}
+        alt="Portada: Catálogo de Navidad Prismatix 2026"
+        width="720"
+        height="1018"
+        fetchpriority="high"
+      />
+      <Destello tamano={26} class="cabeza__destello" />
+    </div>
+  </section>
+
+  <nav class="indice" aria-label="Secciones del catálogo">
+    <div class="contenedor indice__fila">
+      {indice.map((p) => <a href={`#pagina-${p.n}`}>{p.seccion}</a>)}
+      <a href="#como-pedir">Cómo pedir</a>
+    </div>
+  </nav>
+
+  <div class="contenedor paginas">
+    {PAGINAS.map((p, i) => (
+      <section class="pagina" id={`pagina-${p.n}`} aria-label={p.seccion || `Página ${p.n}`}>
+        <div class="pagina__hoja">
+          <img
+            src={`/navidad/pagina-${String(p.n).padStart(2, '0')}-720.webp`}
+            srcset={`/navidad/pagina-${String(p.n).padStart(2, '0')}-720.webp 720w, /navidad/pagina-${String(p.n).padStart(2, '0')}-1240.webp 1240w`}
+            sizes="(min-width: 760px) 720px, calc(100vw - 32px)"
+            alt={p.alt}
+            width="720"
+            height="1018"
+            loading={i < 2 ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+          {p.pedidos.map((pedido) => (
+            <a
+              class="pagina__zona"
+              style={`left:${pedido.zona[0]}%;top:${pedido.zona[1]}%;width:${pedido.zona[2]}%;height:${pedido.zona[3]}%`}
+              aria-label={pedido.nombre ? `Ordena ${etiquetaPedido(pedido.nombre)}` : 'Escríbenos para cotizar tu diseño'}
+              {...atributosCanal(canal(pedido.nombre))}
+            ></a>
+          ))}
+        </div>
+        {p.pedidos.length > 0 && (
+          <div class="pagina__pedidos">
+            {p.pedidos.map((pedido) => (
+              <a class="pedido" {...atributosCanal(canal(pedido.nombre))}>
+                {canal(pedido.nombre).id === 'whatsapp' && <Icono nombre="whatsapp" tamano={18} />}
+                {pedido.nombre ? <>Ordena · {etiquetaPedido(pedido.nombre)}</> : 'Cotiza tu diseño'}
+              </a>
+            ))}
+          </div>
+        )}
+      </section>
+    ))}
+  </div>
+
+  <section class="contenedor guia" id="como-pedir" aria-labelledby="titulo-guia">
+    <h2 id="titulo-guia">Antes de pedir</h2>
+    <dl>
+      {GUIA.map((g) => (
+        <div>
+          <dt>{g.titulo}</dt>
+          <dd>{g.texto}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <p class="contenedor cierre">
+    <a href="/#catalogo">Ver la colección completa</a> · <a href="/#tu-idea">Cuéntanos tu idea</a>
+  </p>
+</Base>
+
+<style>
+  /* ── Cabeza ── */
+  .cabeza { position: relative; overflow: hidden; padding-block: 36px 40px; }
+  .cabeza__fila { position: relative; display: grid; gap: 28px; }
+  .cabeza__texto { display: grid; gap: 16px; justify-items: start; }
+  .cabeza .titulo-seccion { margin: 0; }
+  .cabeza h1 {
+    margin: 0;
+    font-style: italic;
+    font-size: clamp(2.4rem, 11vw, 4.5rem);
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+  }
+  .cabeza h1 span { color: var(--oro); }
+  .cabeza__sub { margin: 0; max-width: 46ch; color: rgb(253 251 247 / 0.82); }
+  .cabeza__acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+  .cabeza__peso { font-weight: 400; opacity: 0.7; font-size: 0.85em; }
+  .cabeza__portada {
+    display: none;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(253 251 247 / 0.08);
+    rotate: 3deg;
+  }
+  :global(.cabeza__destello) { position: absolute; display: none; }
+
+  /* ── Índice: se desliza de lado en móvil ── */
+  .indice {
+    position: sticky;
+    top: 64px; /* debajo de la cabecera fija */
+    z-index: 5;
+    background: rgb(253 251 247 / 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--color-borde);
+  }
+  .indice__fila {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-block: 10px;
+    scrollbar-width: none;
+  }
+  .indice__fila::-webkit-scrollbar { display: none; }
+  .indice a {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 6px 14px;
+    border: 1px solid rgb(58 36 59 / 0.18);
+    border-radius: 999px;
+    color: var(--plum-night);
+    font-size: 0.86rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .indice a:hover { border-color: var(--plum-night); }
+
+  /* ── Páginas ── */
+  .paginas { display: grid; gap: 36px; max-width: 752px; padding-block: 28px 16px; }
+  .pagina { scroll-margin-top: 140px; display: grid; gap: 14px; }
+  .pagina__hoja { position: relative; }
+  .pagina__hoja img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    background: #f6f1ea;
+    box-shadow: 0 10px 30px rgb(58 36 59 / 0.12), 0 0 0 1px rgb(58 36 59 / 0.06);
+  }
+  /* Zona tocable sobre el botón "Ordena aquí" del dibujo; el área real es más grande que el botón */
+  .pagina__zona { position: absolute; border-radius: 999px; }
+  .pagina__zona::before { content: ''; position: absolute; inset: -12px -6px; }
+  .pagina__zona:hover, .pagina__zona:focus-visible {
+    outline: 2px solid var(--berry-texto);
+    outline-offset: 3px;
+  }
+  .pagina__pedidos { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pedido {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid rgb(58 36 59 / 0.22);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--plum-night);
+    font-size: 0.88rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .pedido :global(svg) { flex: none; color: var(--berry-texto); }
+  .pedido:hover { border-color: var(--plum-night); background: var(--ivory-dust); }
+
+  .guia { max-width: 752px; padding-block: 40px 8px; scroll-margin-top: 140px; }
+  .guia h2 { margin: 0 0 20px; font-size: clamp(1.6rem, 6vw, 2.2rem); }
+  .guia dl { display: grid; gap: 18px; margin: 0; }
+  .guia dl div { padding-top: 14px; border-top: 1px solid var(--color-borde); }
+  .guia dt { font-weight: 600; }
+  .guia dd { margin: 4px 0 0; color: var(--color-suave); font-size: 0.92rem; line-height: 1.55; }
+
+  .cierre { padding-block: 24px 56px; text-align: center; color: var(--color-suave); }
+  .cierre a { color: var(--berry-texto); font-weight: 600; }
+
+  @media (min-width: 768px) {
+    .cabeza { padding-block: 72px; }
+    .cabeza__fila { grid-template-columns: 1fr 260px; align-items: center; gap: 56px; }
+    .cabeza__portada { display: block; }
+    :global(.cabeza__destello) { display: block; right: 250px; top: -6px; }
+    .indice__fila { justify-content: center; flex-wrap: wrap; overflow: visible; }
+    .paginas { gap: 56px; padding-top: 48px; }
+    .guia dl { grid-template-columns: 1fr 1fr; gap: 24px 32px; }
+  }
+</style>

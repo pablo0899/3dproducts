@@ -31,8 +31,8 @@ export const TEMPORADA = {
   id: 'navidad',
   desde: '2026-11-26',
   hasta: '2027-01-06',
-  // Barra arriba de la cabecera. Sin prometer fechas de entrega
-  aviso: 'Temporada de regalos · Personalízalo con su nombre o sus colores',
+  // Barra arriba de la cabecera; lleva al catálogo de Navidad (/navidad). Sin prometer fechas de entrega
+  aviso: 'Ya llegó el catálogo de Navidad 2026 · Velo aquí',
   titular: 'Regalos que nadie más va a tener.',
   subtitulo: 'Con su nombre, sus colores y su historia. Elige uno de la colección o cuéntanos tu idea y lo hacemos real.',
   coleccion: 'Regalos con historia',
@@ -42,6 +42,8 @@ export const TEMPORADA = {
 // Líneas de producto. El `nombre` debe coincidir exactamente con el
 // campo `categoria` de los productos.
 export const CATEGORIAS = [
+  // Línea de temporada: sus productos llevan `temporada: navidad`, así que solo se ve en temporada
+  { nombre: 'Navidad', icono: 'pino', temporada: 'navidad' },
   { nombre: 'Mascotas', icono: 'mascota' },
   { nombre: 'Figuras personalizadas', icono: 'figura' },
   { nombre: 'Fandom deportivo', icono: 'estadio' },

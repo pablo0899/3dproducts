@@ -55,7 +55,7 @@ const redes = otros.filter((c) => c.id !== 'correo');
     />
   </head>
   <body>
-    <a class="temporada-aviso solo-navidad" href="/#catalogo">
+    <a class="temporada-aviso solo-navidad" href="/navidad">
       <Destello tamano={14} />
       <span>{TEMPORADA.aviso}</span>
       <span class="temporada-aviso__ir" aria-hidden="true">→</span>
@@ -64,6 +64,7 @@ const redes = otros.filter((c) => c.id !== 'correo');
       <div class="contenedor cabecera__fila">
         <Logo />
         <nav>
+          <a href="/navidad" class="nav__enlace solo-navidad">Navidad</a>
           <a href="/#catalogo" class="nav__enlace">Colección</a>
           <a href="/#tu-idea" class="boton boton--chico nav__accion">Cuéntanos tu idea</a>
         </nav>

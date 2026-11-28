@@ -1,0 +1,76 @@
+---
+// Anuncio del catálogo de Navidad en la portada. Solo se ve en temporada (.solo-navidad).
+import Destello from './Destello.astro';
+import { CATALOGO_NAVIDAD } from '../data/navidad';
+---
+
+<section class="banner-navidad solo-navidad" aria-labelledby="titulo-banner-navidad">
+  <div class="contenedor">
+    <a href="/navidad" class="banner">
+      <div class="banner__portada" aria-hidden="true">
+        <img src={CATALOGO_NAVIDAD.portada} alt="" width="720" height="1018" loading="lazy" decoding="async" />
+        <Destello tamano={20} class="banner__destello" />
+      </div>
+      <div class="banner__texto">
+        <span class="etiqueta">Nuevo · Temporada de regalos</span>
+        <h2 id="titulo-banner-navidad">Ya llegó el catálogo de <em>Navidad</em></h2>
+        <p>
+          Esferas con su nombre, galletas de jengibre, Sagrada Familia, pinos, renos, aretes y una aldea para armar.
+          Elige y pídelo en un toque.
+        </p>
+        <span class="boton">Ver el catálogo <span aria-hidden="true">→</span></span>
+      </div>
+    </a>
+    <p class="banner__pdf">
+      ¿Lo quieres para compartir? <a href={CATALOGO_NAVIDAD.pdf} download>Descarga el PDF</a> ({CATALOGO_NAVIDAD.pdfPeso})
+    </p>
+  </div>
+</section>
+
+<style>
+  .banner-navidad { padding-top: 40px; }
+  .banner {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 18px;
+    align-items: center;
+    padding: 20px;
+    border-radius: var(--radio);
+    background:
+      radial-gradient(120% 90% at 0% 0%, rgb(233 185 73 / 0.18), transparent 60%),
+      #fff;
+    box-shadow: 0 12px 36px rgb(58 36 59 / 0.1), 0 0 0 1px var(--color-borde);
+    color: inherit;
+    text-decoration: none;
+    transition: box-shadow 0.25s ease, transform 0.25s ease;
+  }
+  .banner:hover { transform: translateY(-2px); box-shadow: 0 18px 44px rgb(58 36 59 / 0.16), 0 0 0 1px var(--color-borde); }
+  .banner__portada { position: relative; align-self: start; }
+  .banner__portada img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    box-shadow: 0 10px 24px rgb(58 36 59 / 0.28);
+    rotate: -3deg;
+    transition: rotate 0.3s ease;
+  }
+  .banner:hover .banner__portada img { rotate: 0deg; }
+  :global(.banner__destello) { position: absolute; top: -10px; right: -10px; }
+  .banner__texto { display: grid; gap: 10px; justify-items: start; }
+  .banner__texto h2 { margin: 0; font-size: clamp(1.35rem, 5.6vw, 2.4rem); line-height: 1.15; }
+  .banner__texto h2 em { color: var(--terracota-texto); }
+  .banner__texto p { display: none; margin: 0; max-width: 52ch; color: var(--color-suave); }
+  .banner__texto .boton { min-height: 44px; padding: 8px 18px; font-size: 0.92rem; }
+  .banner__pdf { margin: 12px 0 0; color: var(--color-suave); font-size: 0.86rem; text-align: center; }
+  .banner__pdf a { color: var(--berry-texto); font-weight: 600; }
+
+  @media (min-width: 600px) {
+    .banner__texto p { display: block; }
+  }
+  @media (min-width: 768px) {
+    .banner-navidad { padding-top: 64px; }
+    .banner { grid-template-columns: 200px 1fr; gap: 40px; padding: 32px 40px; }
+    .banner__texto { gap: 14px; }
+  }
+</style>
