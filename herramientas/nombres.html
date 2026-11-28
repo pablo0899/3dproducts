@@ -17,6 +17,8 @@
   @font-face { font-family: 'N-Lobster'; src: url('fuentes/Lobster-Regular.ttf'); font-display: swap; }
   @font-face { font-family: 'N-Mountains'; src: url('fuentes/MountainsofChristmas-Bold.ttf'); font-display: swap; }
   @font-face { font-family: 'N-Sniglet'; src: url('fuentes/Sniglet-ExtraBold.ttf'); font-display: swap; }
+  /* Fuentes con licencia de pago: viven en fuentes-licencia/, que no está en git (ver CLAUDE.md) */
+  @font-face { font-family: 'N-Winter'; src: url('fuentes-licencia/WinterWishes-Regular.ttf'); font-display: swap; }
 
   .sub { margin: 0; color: rgb(253 251 247 / 0.78); font-size: 0.9rem; max-width: 62ch; }
   .rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 20px; }
@@ -136,6 +138,7 @@
     <section class="tarjeta">
       <h2>Letra</h2>
       <div class="chips" id="fuentes"></div>
+      <p class="pista" id="aviso-fuente" hidden style="color:var(--berry-texto)"></p>
       <label class="control">Tamaño <input type="range" id="tamano" min="70" max="115" step="5" value="100"><output id="tamano-v">100%</output></label>
       <div class="colores">
         <label><input type="color" id="c-base" value="#ba7d4a"> Base</label>
@@ -173,6 +176,9 @@ const FUENTES = [
   { id: 'lobster', nombre: 'Lobster', archivo: 'Lobster-Regular.ttf', css: 'N-Lobster' },
   { id: 'mountains', nombre: 'Navideña', archivo: 'MountainsofChristmas-Bold.ttf', css: 'N-Mountains' },
   { id: 'sniglet', nombre: 'Redonda', archivo: 'Sniglet-ExtraBold.ttf', css: 'N-Sniglet' },
+  // DM Letter Studio: gratis solo para uso personal. Para vender piezas hace falta su licencia comercial
+  { id: 'winter', nombre: 'Winter Wishes', archivo: 'WinterWishes-Regular.ttf', carpeta: 'fuentes-licencia/', css: 'N-Winter',
+    aviso: 'Winter Wishes es gratis solo para uso personal: para vender piezas con ella hay que comprar la licencia comercial de DM Letter Studio.' },
 ];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -196,7 +202,9 @@ const fuentesCargadas = new Map();
 async function fuente(id) {
   if (!fuentesCargadas.has(id)) {
     const f = FUENTES.find((x) => x.id === id);
-    fuentesCargadas.set(id, fetch('fuentes/' + f.archivo).then((r) => r.arrayBuffer()).then((b) => opentype.parse(b)));
+    fuentesCargadas.set(id, fetch((f.carpeta || 'fuentes/') + f.archivo)
+      .then((r) => { if (!r.ok) throw new Error(`No se encontró la letra ${f.nombre} (${r.status}).`); return r.arrayBuffer(); })
+      .then((b) => opentype.parse(b)));
   }
   return fuentesCargadas.get(id);
 }
@@ -244,6 +252,9 @@ function pintarFiguras() {
 }
 function pintarFuentes() {
   $('#fuentes').innerHTML = FUENTES.map((f) => `<button type="button" class="chip" data-fuente="${f.id}" aria-pressed="${f.id === estado.fuente}" style="font-family:'${f.css}',cursive">${f.nombre}</button>`).join('');
+  const aviso = FUENTES.find((f) => f.id === estado.fuente)?.aviso;
+  $('#aviso-fuente').hidden = !aviso;
+  $('#aviso-fuente').textContent = aviso || '';
 }
 
 // ── Vista previa con WebGL (three.js): la figura en 3D que se puede girar, y las placas vistas de arriba ──

@@ -6,6 +6,8 @@ dist/
 
 # Figuras con licencia (Dave W): solo se publican en la herramienta, no en el repositorio
 herramientas/figuras/
+# Fuentes con licencia personal (Winter Wishes de DM Letter Studio): tampoco van al repositorio público
+herramientas/fuentes-licencia/
 
 # Diagnóstico de las impresoras (notas locales, con códigos de acceso)
 Diagnostico-impresora.md

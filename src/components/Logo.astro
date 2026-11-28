@@ -1,7 +1,7 @@
 ---
-// Logotipo: isotipo (cinta) + PRISMΛTIX en sans (Montserrat). "PRISM" va en
-// grosor regular y "TIX" en delgado; la "A" es una lambda mayúscula (Λ) en
-// degradado, dibujada en SVG con la pierna izquierda regular y la derecha delgada.
+// Logotipo: isotipo (cinta) + PRISMΛTIX en sans (Montserrat). "PRISM" y "TIX" van en el
+// mismo grosor regular (pedido del usuario, 2026-11-28: antes "TIX" iba delgado y no se veía
+// parejo); la "A" es una lambda mayúscula (Λ) en degradado, dibujada en SVG.
 interface Props {
   claro?: boolean; // true sobre fondos oscuros
 }
@@ -22,7 +22,7 @@ const idDegradado = claro ? 'logo-degradado-claro' : 'logo-degradado';
         </linearGradient>
       </defs>
       <polygon points="0,100 41,0 49,0 90,100 84,100 50,17 16,100" fill={`url(#${idDegradado})`} />
-    </svg><span class="logo__delgado">TIX</span>
+    </svg><span class="logo__regular">TIX</span>
   </span>
 </a>
 
@@ -42,7 +42,6 @@ const idDegradado = claro ? 'logo-degradado-claro' : 'logo-degradado';
   .logo__isotipo { width: 34px; height: 34px; flex: none; }
   .logo__texto { display: inline-flex; align-items: baseline; white-space: nowrap; }
   .logo__regular { font-weight: 400; }
-  .logo__delgado { font-weight: 200; }
   /* Mide lo mismo que una mayúscula de Montserrat (~0.7em) */
   .logo__lambda {
     width: 0.63em;
