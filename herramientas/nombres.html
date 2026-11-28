@@ -63,6 +63,12 @@
   .colores label { display: flex; align-items: center; gap: 8px; }
   .colores input { width: 44px; height: 32px; padding: 0; border: 1px solid var(--borde); border-radius: 8px; background: none; }
 
+  /* Pedido cargado desde Pedidos (?pedido=…) */
+  .pedido-cargado { display: grid; gap: 10px; }
+  .pedido-cargado h2 { margin: 0; }
+  .pedido-cargado .chip small { margin-left: 6px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+  .pedido-cargado a { color: var(--berry-texto); font-weight: 600; }
+
   /* Vista previa y placas */
   .vista { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #2b1a2c; touch-action: pan-y; }
   .placas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -102,6 +108,12 @@
 
 <main class="contenedor">
   <div class="rejilla">
+    <section class="tarjeta tarjeta--ancha pedido-cargado" id="pedido" hidden>
+      <h2 id="pedido-titulo">Pedido</h2>
+      <p class="pista" id="pedido-sub"></p>
+      <div class="chips" id="pedido-lotes" role="group" aria-label="Lote para las placas"></div>
+      <p class="pista">Si cambias aquí un nombre o una figura, solo cambia en este 3MF: para que quede en el pedido, edítalo en <a href="pedidos.html">Pedidos</a>.</p>
+    </section>
     <section class="tarjeta">
       <h2>Nombres</h2>
       <textarea id="lista" placeholder="Un nombre por renglón&#10;Sofía&#10;Mateo&#10;Abuela Lupe" aria-label="Nombres, uno por renglón" autocomplete="off" spellcheck="false"></textarea>
@@ -169,7 +181,15 @@ let figuras = [];
 const porId = (id) => figuras.find((f) => f.id === id);
 let estado = { texto: '', figuras: [], fuente: 'pacifico', tamano: 100, sel: 0, porDefecto: 'christmas-tree', coloresFig: {} };
 try { estado = { ...estado, ...JSON.parse(localStorage.getItem(LOCAL) || '{}') }; } catch {}
-const guardar = () => { try { localStorage.setItem(LOCAL, JSON.stringify(estado)); } catch {} };
+// ?pedido=<id>: los nombres y figuras vienen de un pedido (Pedidos → "Generar 3MF"). En ese modo no se guarda la
+// lista en el navegador, para no pisar la que se escribió a mano; la letra, el tamaño y los colores sí
+const PEDIDO_ID = new URLSearchParams(location.search).get('pedido');
+const listaPropia = { texto: estado.texto, figuras: estado.figuras };
+let pedido = null;      // { folio, cliente, lotes: [{ titulo, figura, nombres, producto }] }
+let loteSel = 'todos';
+const guardar = () => {
+  try { localStorage.setItem(LOCAL, JSON.stringify(PEDIDO_ID ? { ...estado, ...listaPropia, sel: 0 } : estado)); } catch {}
+};
 
 // ── Carga de fuentes y figuras (cada figura se descarga la primera vez que se usa) ──
 const fuentesCargadas = new Map();
@@ -389,11 +409,15 @@ async function descargar(i) {
       items.push({ titulo: `${r.nombre} · ${fig.nombre}`, figura: fig, datos: await datos(r.figura), nombre: mallaNombre(f, fig, r.nombre, estado.tamano / 100), x: pos.x, y: pos.y });
     }
     await new Promise((ok) => setTimeout(ok, 30));   // deja que se vea el aviso antes del trabajo pesado
-    const zip = zipSync(archivos3MF(items, `Nombres · placa ${i + 1}`), { level: 6 });
+    const titulo = pedido ? `Pedido #${pedido.folio} · ${pedido.cliente}${loteSel !== 'todos' ? ' · ' + pedido.lotes[loteSel].titulo : ''} · placa ${i + 1}` : `Nombres · placa ${i + 1}`;
+    const zip = zipSync(archivos3MF(items, titulo), { level: 6 });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([zip], { type: 'model/3mf' }));
     const fecha = new Date().toISOString().slice(0, 10);
-    a.download = `nombres-${fecha}-placa-${i + 1}.3mf`;
+    const slug = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
+    a.download = pedido
+      ? `pedido-${pedido.folio}-${loteSel === 'todos' ? 'todo' : slug(pedido.lotes[loteSel].titulo) || 'lote-' + (loteSel + 1)}-placa-${i + 1}.3mf`
+      : `nombres-${fecha}-placa-${i + 1}.3mf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     boton.textContent = `Listo · ${(zip.length / 1048576).toFixed(1)} MB`;
@@ -465,6 +489,46 @@ $('#placas').addEventListener('click', (e) => {
   if (b) descargar(+b.dataset.bajar);
 });
 
+// ── Pedido (?pedido=<id>) ──
+function ponerLote(k) {
+  loteSel = k;
+  const lotes = k === 'todos' ? pedido.lotes : [pedido.lotes[k]];
+  const filasPedido = lotes.flatMap((l) => l.nombres.map((n) => ({ nombre: n.nombre, figura: porId(n.figura) ? n.figura : porId(l.figura) ? l.figura : estado.porDefecto })));
+  estado.texto = filasPedido.map((r) => r.nombre).join('\n');
+  estado.figuras = filasPedido.map((r) => r.figura);
+  estado.sel = 0;
+  $('#lista').value = estado.texto;
+  $('#pedido-lotes').innerHTML = [['todos', 'Todo el pedido', pedido.lotes.reduce((s, l) => s + l.nombres.length, 0)], ...pedido.lotes.map((l, i) => [i, l.titulo || `Lote ${i + 1}`, l.nombres.length])]
+    .map(([v, t, n]) => `<button type="button" class="chip" data-lote="${v}" aria-pressed="${v === k}">${esc(t)}<small>${n}</small></button>`).join('');
+  todo();
+}
+async function cargarPedido() {
+  const caja = $('#pedido');
+  caja.hidden = false;
+  try {
+    const r = await fetch('/api/pedidos', { cache: 'no-store' });
+    if (r.status === 401) { location.href = '/entrar'; return false; }
+    const p = (await r.json()).pedidos?.find((x) => x.id === PEDIDO_ID);
+    if (!p) throw new Error('No encontré ese pedido. ¿Se borró?');
+    const lotes = (p.items || []).flatMap((i) => (i.lotes || []).map((l) => ({ ...l, producto: i.producto })));
+    if (!lotes.length) throw new Error('Este pedido no tiene nombres. Agrégalos en Pedidos.');
+    pedido = { folio: p.folio, cliente: p.cliente, lotes };
+    $('#pedido-titulo').textContent = `Pedido #${p.folio} · ${p.cliente}`;
+    const n = lotes.reduce((s, l) => s + l.nombres.length, 0);
+    $('#pedido-sub').textContent = `${n} ${n === 1 ? 'nombre' : 'nombres'} en ${lotes.length} ${lotes.length === 1 ? 'lote' : 'lotes'}${p.entrega ? ` · entrega ${p.entrega}` : ''}. Elige qué lote imprimir: las placas y el 3MF son solo de ese lote.`;
+    ponerLote(lotes.length > 1 ? 0 : 'todos');
+    return true;
+  } catch (e) {
+    $('#pedido-titulo').textContent = 'No se pudo cargar el pedido';
+    $('#pedido-sub').textContent = e.message || 'Revisa tu conexión.';
+    return false;
+  }
+}
+$('#pedido-lotes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lote]');
+  if (b) ponerLote(b.dataset.lote === 'todos' ? 'todos' : +b.dataset.lote);
+});
+
 // ── Inicio ──
 (async () => {
   try {
@@ -480,6 +544,7 @@ $('#placas').addEventListener('click', (e) => {
   $('#tamano').value = estado.tamano;
   $('#tamano-v').textContent = estado.tamano + '%';
   pintarFuentes();
+  if (PEDIDO_ID && await cargarPedido()) return;
   todo();
 })();
 </script>

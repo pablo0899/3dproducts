@@ -4,13 +4,14 @@
 //   packs  [piezas, precio] de los paquetes; se combinan solos para dar el precio más bajo
 //   per    personalizado: lleva nombres, anticipo de 70 % y no tiene cambio
 //   nota   lo que ayuda a cotizar (variantes, medidas)
+//   figuras  sus piezas se hacen en la pestaña Nombres: en Pedidos lleva lotes de nombres con figura y botón "Generar 3MF"
 // Si cambia un precio, se cambia aquí y se vuelve a desplegar la herramienta.
 window.CATALOGO_PRISMATIX = [
   {
     grupo: 'Navidad 2026',
     items: [
       { id: 'gb-ornament', n: 'Gingerbread ornaments', u: 45, packs: [[6, 229], [12, 429]], nota: 'Galleta para colgar o tag · 7 a 8 cm' },
-      { id: 'gb-personal', n: 'Gingerbread personalizado', u: 59, packs: [[6, 299], [12, 549]], per: true, nota: '22 figuras con nombre · 7 a 8 cm' },
+      { id: 'gb-personal', n: 'Gingerbread personalizado', u: 59, packs: [[6, 299], [12, 549]], per: true, figuras: 'gingerbread-man', nota: '22 figuras con nombre · 7 a 8 cm' },
       { id: 'esfera-gyro', n: 'Esfera Gyro personalizada', u: 89, per: true, nota: 'Tres aros que giran con el nombre' },
       { id: 'esfera-personal', n: 'Esferas personalizadas', u: 75, packs: [[4, 249], [6, 359]], per: true, nota: 'Pino, focos, tejida o suéter' },
       { id: 'esfera-marco', n: 'Esferas marco para foto', u: 59, packs: [[6, 299], [12, 549]], nota: 'Un solo color · se entregan desarmadas' },
@@ -50,4 +51,34 @@ window.CATALOGO_PRISMATIX = [
       { id: 'soporte-gta', n: 'Soporte para control GTA VI', u: 300 },
     ],
   },
+];
+
+// Figuras de la pestaña Nombres (herramientas/figuras/figuras.json) con las palabras que usan los clientes
+// para pedirlas. Sirven para leer chats ("los osos", "Casita", "Esferas de cristal") y los renglones
+// "Nombre — Figura". Las palabras van sin acentos y en singular.
+window.FIGURAS_NOMBRES = [
+  { id: 'gingerbread-man', n: 'Hombre de jengibre', s: ['hombre de jengibre', 'muneco de jengibre', 'galleta', 'galletita', 'jengibre', 'gingerbread'] },
+  { id: 'gingerbread-house', n: 'Casita de jengibre', s: ['casita', 'casa'] },
+  { id: 'christmas-tree', n: 'Árbol', s: ['arbol', 'arbolito', 'pino', 'pinito'] },
+  { id: 'star', n: 'Estrella', s: ['estrella', 'estrellita'] },
+  { id: 'snowman', n: 'Muñeco de nieve', s: ['muneco de nieve', 'mono de nieve', 'snowman'] },
+  { id: 'reindeer', n: 'Reno', s: ['reno', 'renito'] },
+  { id: 'bear', n: 'Osito', s: ['oso', 'osito'] },
+  { id: 'stocking', n: 'Bota navideña', s: ['bota', 'botita', 'calcetin', 'media'] },
+  { id: 'santas-sack', n: 'Costal de Santa', s: ['costal', 'saco', 'bolsa'] },
+  { id: 'santa-hat', n: 'Gorro de Santa', s: ['gorro', 'gorrito'] },
+  { id: 'bell', n: 'Campana', s: ['campana', 'campanita'] },
+  { id: 'xmas-pud', n: 'Pudín navideño', s: ['pudin', 'pudding', 'budin'] },
+  { id: 'snow-globe', n: 'Esfera de nieve', s: ['esfera de cristal', 'esfera de nieve', 'bola de nieve', 'bola de cristal', 'globo de nieve'] },
+  { id: 'round-gift-tag', n: 'Etiqueta redonda', s: ['esfera', 'bola', 'redonda', 'etiqueta redonda'] },
+  { id: 'standard-gift-tag', n: 'Etiqueta clásica', s: ['etiqueta', 'tag', 'etiqueta clasica'] },
+  { id: 'christmas-candle', n: 'Vela', s: ['vela', 'velita'] },
+  { id: 'christmas-angel', n: 'Ángel', s: ['angel', 'angelito'] },
+  { id: 'mittten', n: 'Guante', s: ['guante', 'manopla'] },
+  { id: 'candy-cane', n: 'Bastón de caramelo', s: ['baston', 'caramelo', 'candy cane'] },
+  { id: 'rocking-horse', n: 'Caballito', s: ['caballito', 'caballo'] },
+  { id: 'sleigh', n: 'Trineo', s: ['trineo'] },
+  { id: 'train', n: 'Tren', s: ['tren', 'trenecito'] },
+  { id: 'sweater-110-mm', n: 'Suéter navideño', s: ['sueter', 'sueter navideno'] },
+  { id: 'sweater-plain-110-mm', n: 'Suéter liso', s: ['sueter liso'] },
 ];

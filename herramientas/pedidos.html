@@ -122,6 +122,23 @@
   .contacto-ayuda { margin: -6px 0 0; color: var(--suave); font-size: 0.8rem; text-align: center; }
   .aviso-hoja { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--tinte); color: var(--berry-texto); font-size: 0.85rem; font-weight: 500; }
 
+  /* Lotes de nombres: productos que se hacen en la pestaña Nombres (gingerbread con nombre) */
+  .lotes { display: grid; gap: 10px; margin-top: -4px; padding: 12px; border-radius: 12px; background: var(--tinte); }
+  .lotes__cabeza { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 600; }
+  .lotes__cabeza span:last-child { color: var(--berry-texto); font-variant-numeric: tabular-nums; }
+  .lote { position: relative; display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde); }
+  .lote .campo > span { font-size: 0.75rem; color: var(--suave); padding-right: 40px; }
+  .lote textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+  .lote small { color: var(--suave); font-size: 0.78rem; }
+  .enlace-3mf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ciruela); color: var(--marfil); font-weight: 600; text-decoration: none; }
+  .enlace-3mf:hover { background: var(--ciruela-2); }
+  .revision { margin: 0; padding: 10px 12px 10px 30px; border-radius: 10px; background: #FFF4D6; color: #5E4200; font-size: 0.85rem; line-height: 1.45; }
+  .revision li + li { margin-top: 4px; }
+  .revision__titulo { margin-left: -18px; list-style: none; font-weight: 600; }
+  .nota-hoja { margin: 0; color: var(--suave); font-size: 0.85rem; line-height: 1.5; }
+  .flotante { gap: 8px; }
+  .flotante .boton--secundario { flex: 0 1 auto; width: auto; background: var(--blanco); }
+
   @media (min-width: 480px) {
     .renglon--pago { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .renglon .campo--metodo { grid-column: auto; }
@@ -179,6 +196,7 @@
 </main>
 
 <div class="flotante">
+  <button type="button" class="boton boton--secundario" id="importar">Importar chat</button>
   <button type="button" class="boton" id="agregar"><span aria-hidden="true">＋</span> Nuevo pedido</button>
 </div>
 
@@ -192,6 +210,7 @@
       <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">×</button>
     </div>
     <p class="aviso-hoja" id="aviso-hoja" role="alert" hidden></p>
+    <ul class="revision" id="revision" hidden></ul>
 
     <div class="campos">
       <label class="campo campo--ancho">
@@ -263,7 +282,28 @@
   </form>
 </dialog>
 
+<dialog id="importar-hoja" aria-labelledby="importar-titulo">
+  <form class="hoja" id="importar-form" novalidate>
+    <span class="hoja__asa" aria-hidden="true"></span>
+    <div class="hoja__cabeza">
+      <h2 id="importar-titulo">Importar chat de WhatsApp</h2>
+      <button type="button" class="cerrar" data-cerrar-importar aria-label="Cerrar">×</button>
+    </div>
+    <p class="nota-hoja">En WhatsApp abre el chat, toca el nombre del contacto y elige <b>Exportar chat → Sin archivos</b>. Sube aquí el .zip (o el .txt) o pega el texto. Se leen el cliente, las listas de nombres, las figuras y el pago; antes de guardar puedes revisarlo todo.</p>
+    <label class="campo campo--ancho"><span>Archivo del chat (.zip o .txt)</span>
+      <input type="file" id="importar-archivo" accept=".zip,.txt,text/plain,application/zip"></label>
+    <label class="campo campo--ancho"><span>O pega el chat</span>
+      <textarea id="importar-texto" rows="6" placeholder="[28/11/26, 8:59 AM] Cliente: 1. Ana&#10;2. Luis"></textarea></label>
+    <p class="aviso-hoja" id="importar-aviso" role="alert" hidden></p>
+    <div class="hoja__acciones">
+      <button type="button" class="boton boton--secundario" data-cerrar-importar>Cancelar</button>
+      <button type="submit" class="boton" id="importar-leer">Leer chat</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="catalogo.js"></script>
+<script src="chat.js"></script>
 <script>
 'use strict';
 // Seguimiento de pedidos: cliente, contacto (celular, Instagram o correo), productos con cantidad y precio, pagos (el primero es el
@@ -278,6 +318,13 @@ const METODOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta:
 // Productos del catálogo (src/content/productos) para sugerir nombre y precio
 // Precios por pieza de catalogo.js (catálogo de Navidad y colección), para sugerir nombre y precio
 const CATALOGO = (window.CATALOGO_PRISMATIX || []).flatMap((g) => g.items.map((i) => ({ producto: i.n, precio: i.u })));
+const PRODUCTOS = (window.CATALOGO_PRISMATIX || []).flatMap((g) => g.items);
+// Figuras de la pestaña Nombres y lectura de chats/renglones "Nombre — Figura" (chat.js)
+const FIGURAS = window.FIGURAS_NOMBRES || [];
+const CHAT = window.TallerChat;
+const INDICE_FIG = CHAT.indiceFiguras(FIGURAS);
+const prodDe = (nombre) => PRODUCTOS.find((x) => x.n.toLowerCase() === String(nombre || '').trim().toLowerCase());
+const nombreFigura = (id) => FIGURAS.find((f) => f.id === id)?.n || id;
 const $ = (s) => document.querySelector(s);
 
 let doc = null;
@@ -305,7 +352,24 @@ const diasHasta = (iso) => Math.round((aFecha(iso) - aFecha(hoyISO())) / 8640000
 const fechaCorta = (iso) => aFecha(iso).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
 
 // ── Cuentas de un pedido ──
-const total = (p) => (p.items || []).reduce((s, i) => s + num(i.cantidad) * num(i.precio), 0);
+// Importe de un producto: si se cobra a precio de catálogo y tiene paquetes (6 por $299, 12 por $549…), el
+// precio más bajo combinándolos. Al guardar se queda en `importe`, para que no cambie si después cambian los precios
+function importeDe(i) {
+  const q = Math.max(0, Math.round(num(i.cantidad))), pr = num(i.precio), prod = prodDe(i.producto);
+  if (prod?.packs && pr === prod.u && q > 0) return CHAT.mejorPrecio(prod, q);
+  return q * pr;
+}
+const importe = (i) => (i.importe != null ? num(i.importe) : importeDe(i));
+const total = (p) => (p.items || []).reduce((s, i) => s + importe(i), 0);
+
+// ── Lotes de nombres (cada lote: título con la entrega o nota, figura por defecto y nombres) ──
+// En la hoja cada lote se edita como texto, un nombre por renglón; "Luis — Osito" cambia la figura de ese nombre
+const textoLote = (l) => (l.nombres || []).map((n) => (n.figura && n.figura !== l.figura ? `${n.nombre} — ${nombreFigura(n.figura)}` : n.nombre)).join('\n');
+const nombresDeTexto = (t) => String(t || '').split('\n').map((x) => CHAT.leerRenglon(x, INDICE_FIG)).filter(Boolean);
+const piezasLotes = (i) => (i.lotes || []).reduce((s, l) => s + nombresDeTexto(l.texto).length, 0);
+const llevaLotes = (i) => !!(i.lotes?.length || prodDe(i.producto)?.figuras);
+const nombresPedido = (p) => (p.items || []).reduce((s, i) => s + (i.lotes || []).reduce((a, l) => a + l.nombres.length, 0), 0);
+const lotesPedido = (p) => (p.items || []).reduce((s, i) => s + (i.lotes || []).length, 0);
 const pagado = (p) => (p.pagos || []).reduce((s, x) => s + num(x.monto), 0);
 const resta = (p) => Math.round((total(p) - pagado(p)) * 100) / 100;
 const activo = (p) => p.estado !== 'entregado' && p.estado !== 'cancelado';
@@ -526,7 +590,7 @@ function pintar() {
         <span class="pedido__cliente"><span class="pedido__folio">#${p.folio}</span> ${esc(p.cliente || 'Sin nombre')}</span>
         <span class="etiqueta-estado etiqueta-estado--${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>
       </span>
-      <span class="pedido__productos">${esc(productosTexto(p) || 'Sin productos')}</span>
+      <span class="pedido__productos">${esc(productosTexto(p) || 'Sin productos')}${lotesPedido(p) ? ` · ${nombresPedido(p)} nombres en ${lotesPedido(p)} ${lotesPedido(p) === 1 ? 'lote' : 'lotes'}` : ''}</span>
       ${entregaHtml(p)}
       ${p.estado === 'cancelado' ? '' : `<span class="dinero">
         <span>Total <b>${dinero(t)}</b></span>
@@ -645,20 +709,27 @@ function conocidos() {
   return mapa;
 }
 
-function abrirHoja(pedido) {
+// previo: pedido armado al importar un chat (todavía sin guardar), con sus avisos para revisar
+function abrirHoja(pedido, previo = null) {
   editando = pedido;
   form.reset();
   $('#aviso-hoja').hidden = true;
-  $('#hoja-titulo').textContent = pedido ? `Pedido #${pedido.folio}` : 'Nuevo pedido';
+  $('#hoja-titulo').textContent = pedido ? `Pedido #${pedido.folio}` : previo ? 'Pedido del chat' : 'Nuevo pedido';
   $('#borrar').hidden = !pedido;
-  form.elements.cliente.value = pedido?.cliente || '';
+  const datos = pedido || previo;
+  form.elements.cliente.value = datos?.cliente || '';
   form.elements.contacto.value = pedido ? contactoVisible(pedido) : '';
-  form.elements.fecha.value = pedido?.fecha || hoyISO();
-  form.elements.entrega.value = pedido?.entrega || '';
-  form.elements.nota.value = pedido?.nota || '';
-  borrador = pedido
-    ? { estado: pedido.estado, via: viaDe(pedido), items: copia(pedido.items || []), pagos: copia(pedido.pagos || []) }
+  form.elements.fecha.value = datos?.fecha || hoyISO();
+  form.elements.entrega.value = datos?.entrega || '';
+  form.elements.nota.value = datos?.nota || '';
+  borrador = datos
+    ? { estado: datos.estado || 'nuevo', via: pedido ? viaDe(pedido) : 'celular', items: copia(datos.items || []), pagos: copia(datos.pagos || []) }
     : { estado: 'nuevo', via: 'celular', items: [{ id: nuevoId('i'), producto: '', cantidad: 1, precio: '' }], pagos: [] };
+  // En la hoja el importe se recalcula y los lotes se editan como texto
+  borrador.items.forEach((i) => { delete i.importe; (i.lotes || []).forEach((l) => { if (l.texto == null) l.texto = textoLote(l); }); });
+  const avisos = previo?.avisos || [];
+  $('#revision').hidden = !avisos.length;
+  $('#revision').innerHTML = avisos.length ? `<li class="revision__titulo">Revisa antes de guardar</li>${avisos.map((a) => `<li>${esc(a)}</li>`).join('')}` : '';
   $('#productos-conocidos').innerHTML = [...conocidos().values()].map((c) => `<option value="${esc(c.producto)}"></option>`).join('');
   pintarEstados();
   pintarVia();
@@ -688,12 +759,50 @@ function pintarItems() {
       <label class="campo campo--ancho"><span style="padding-right:40px">Producto${borrador.items.length > 1 ? ` ${n + 1}` : ''}</span>
         <input data-campo="producto" value="${esc(i.producto)}" list="productos-conocidos" autocomplete="off" placeholder="Ej. Tu mascota en miniatura"></label>
       <button type="button" class="quitar" data-quitar-item="${esc(i.id)}" aria-label="Quitar producto"${borrador.items.length < 2 ? ' hidden' : ''}>×</button>
-      <label class="campo"><span>Cantidad</span>
-        <input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}"></label>
+      <label class="campo"><span>Cantidad${piezasLotes(i) ? ' <small>(los nombres)</small>' : ''}</span>
+        <input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}"${piezasLotes(i) ? ' readonly' : ''}></label>
       <label class="campo"><span>Precio c/u</span>
         <input data-campo="precio" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.precio)}" placeholder="$"></label>
       <p class="renglon__subtotal" data-subtotal></p>
-    </div>`).join('');
+    </div>${lotesHtml(i)}`).join('');
+  pintarTotales();
+}
+function lotesHtml(i) {
+  if (!llevaLotes(i)) return '';
+  const opciones = (sel) => FIGURAS.map((f) => `<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${esc(f.n)}</option>`).join('');
+  const n = piezasLotes(i);
+  const guardadoConLotes = editando && (editando.items || []).some((x) => x.id === i.id && x.lotes?.length);
+  return `<div class="lotes" data-lotes-de="${esc(i.id)}">
+    <div class="lotes__cabeza"><span>Nombres y figuras</span><span data-cuenta>${n} ${n === 1 ? 'nombre' : 'nombres'}</span></div>
+    ${(i.lotes || []).map((l, k) => `<div class="lote" data-lote="${esc(l.id)}">
+      <button type="button" class="quitar" data-quitar-lote="${esc(l.id)}" aria-label="Quitar lote ${k + 1}">×</button>
+      <label class="campo"><span>Lote ${k + 1}: entrega o nota</span>
+        <input data-lcampo="titulo" value="${esc(l.titulo)}" placeholder="Ej. Para el viernes" autocomplete="off"></label>
+      <label class="campo"><span>Figura del lote</span><select data-lcampo="figura">${opciones(l.figura)}</select></label>
+      <label class="campo"><span>Nombres, uno por renglón · <b data-cuenta-lote>${nombresDeTexto(l.texto).length}</b></span>
+        <textarea data-lcampo="texto" rows="5" placeholder="Ana&#10;Luis — Osito" spellcheck="false">${esc(l.texto)}</textarea></label>
+      <small>Para darle otra figura a un nombre: «Luis — Osito».</small>
+    </div>`).join('')}
+    <div class="botones-fila">
+      <button type="button" class="agregar-renglon" data-agregar-lote="${esc(i.id)}">+ Lote de nombres</button>
+      ${guardadoConLotes ? `<a class="enlace-3mf" href="nombres.html?pedido=${encodeURIComponent(editando.id)}">Generar 3MF en Nombres →</a>` : ''}
+    </div>
+    ${!guardadoConLotes && n ? '<small>Guarda el pedido para generar el 3MF en Nombres.</small>' : ''}
+  </div>`;
+}
+// Al escribir nombres: la cantidad es el número de nombres
+function contarLotes(i, caja) {
+  const n = piezasLotes(i);
+  if (n) i.cantidad = n;
+  delete i.importe;
+  const renglon = document.querySelector(`.renglon[data-item="${CSS.escape(i.id)}"]`);
+  const cant = renglon?.querySelector('[data-campo="cantidad"]');
+  if (cant) { cant.value = i.cantidad; cant.readOnly = n > 0; }
+  caja.querySelector('[data-cuenta]').textContent = `${n} ${n === 1 ? 'nombre' : 'nombres'}`;
+  caja.querySelectorAll('[data-lote]').forEach((el) => {
+    const l = i.lotes.find((x) => x.id === el.dataset.lote);
+    el.querySelector('[data-cuenta-lote]').textContent = nombresDeTexto(l.texto).length;
+  });
   pintarTotales();
 }
 function pintarPagos() {
@@ -719,8 +828,9 @@ function pintarTotales() {
   $('#t-resta').textContent = r < 0 ? `A favor ${dinero(-r)}` : dinero(r);
   document.querySelectorAll('[data-item]').forEach((el) => {
     const i = borrador.items.find((x) => x.id === el.dataset.item);
-    const sub = num(i.cantidad) * num(i.precio);
-    el.querySelector('[data-subtotal]').textContent = num(i.cantidad) > 1 && sub ? `Subtotal ${dinero(sub)}` : '';
+    const sub = importe(i);
+    const conPaquetes = sub !== num(i.cantidad) * num(i.precio);
+    el.querySelector('[data-subtotal]').textContent = num(i.cantidad) > 1 && sub ? `Subtotal ${dinero(sub)}${conPaquetes ? ' · con paquetes' : ''}` : '';
   });
   const liquidar = $('#liquidar');
   liquidar.hidden = !(r > 0 && pg > 0);
@@ -781,11 +891,19 @@ $('#whatsapp').addEventListener('click', () => {
 });
 
 $('#items').addEventListener('input', (e) => {
+  const caja = e.target.closest('[data-lotes-de]');
+  if (caja) {
+    const i = borrador.items.find((x) => x.id === caja.dataset.lotesDe);
+    const l = i.lotes.find((x) => x.id === e.target.closest('[data-lote]')?.dataset.lote);
+    if (l && e.target.dataset.lcampo) { l[e.target.dataset.lcampo] = e.target.value; contarLotes(i, caja); }
+    return;
+  }
   const el = e.target.closest('[data-item]');
   const campo = e.target.dataset.campo;
   if (!el || !campo) return;
   const i = borrador.items.find((x) => x.id === el.dataset.item);
   i[campo] = e.target.value;
+  delete i.importe;
   // Al elegir un producto conocido, se sugiere su precio si aún no hay uno
   if (campo === 'producto' && !String(i.precio).trim()) {
     const c = conocidos().get(e.target.value.trim().toLowerCase());
@@ -800,7 +918,31 @@ $('#pagos').addEventListener('input', (e) => {
   borrador.pagos.find((x) => x.id === el.dataset.pago)[campo] = e.target.value;
   pintarTotales();
 });
+// Al elegir un producto que lleva nombres (gingerbread con nombre) aparece el bloque de lotes
+$('#items').addEventListener('change', (e) => {
+  if (e.target.dataset.campo === 'producto') pintarItems();
+});
 $('#items').addEventListener('click', (e) => {
+  const agregarLote = e.target.closest('[data-agregar-lote]')?.dataset.agregarLote;
+  const quitarLote = e.target.closest('[data-quitar-lote]')?.dataset.quitarLote;
+  if (agregarLote) {
+    const i = borrador.items.find((x) => x.id === agregarLote);
+    i.lotes = i.lotes || [];
+    i.lotes.push({ id: nuevoId('l'), titulo: '', figura: i.lotes.at(-1)?.figura || prodDe(i.producto)?.figuras || FIGURAS[0]?.id, texto: '' });
+    pintarItems();
+    [...document.querySelectorAll(`[data-lotes-de="${CSS.escape(i.id)}"] textarea`)].at(-1)?.focus();
+    return;
+  }
+  if (quitarLote) {
+    const i = borrador.items.find((x) => (x.lotes || []).some((l) => l.id === quitarLote));
+    const l = i.lotes.find((x) => x.id === quitarLote);
+    if (nombresDeTexto(l.texto).length && !confirm(`¿Quitar el lote "${l.titulo || 'sin nombre'}" con sus nombres?`)) return;
+    i.lotes = i.lotes.filter((x) => x.id !== quitarLote);
+    i.cantidad = piezasLotes(i) || i.cantidad;
+    delete i.importe;
+    pintarItems();
+    return;
+  }
   const id = e.target.closest('[data-quitar-item]')?.dataset.quitarItem;
   if (!id) return;
   borrador.items = borrador.items.filter((x) => x.id !== id);
@@ -856,7 +998,18 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   const cliente = form.elements.cliente.value.trim().replace(/\s+/g, ' ');
   const items = borrador.items
-    .map((i) => ({ id: i.id, producto: i.producto.trim(), cantidad: Math.max(1, Math.round(num(i.cantidad)) || 1), precio: num(i.precio) }))
+    .map((i) => {
+      const lotes = (i.lotes || [])
+        .map((l) => ({ id: l.id, titulo: String(l.titulo || '').trim(), figura: l.figura,
+          nombres: nombresDeTexto(l.texto).map((n) => (n.figura && n.figura !== l.figura ? n : { nombre: n.nombre })) }))
+        .filter((l) => l.nombres.length);
+      const it = { id: i.id, producto: i.producto.trim(), precio: num(i.precio),
+        cantidad: lotes.length ? lotes.reduce((s, l) => s + l.nombres.length, 0) : Math.max(1, Math.round(num(i.cantidad)) || 1) };
+      if (lotes.length) it.lotes = lotes;
+      const imp = importeDe(it);
+      if (imp !== it.cantidad * it.precio) it.importe = imp;
+      return it;
+    })
     .filter((i) => i.producto);
   const pagos = borrador.pagos
     .map((x) => ({ id: x.id, fecha: x.fecha || hoyISO(), monto: num(x.monto), metodo: x.metodo || 'efectivo' }))
@@ -896,6 +1049,64 @@ $('#borrar').addEventListener('click', () => {
   hoja.close();
 });
 
+// ── Importar un chat de WhatsApp: arma el pedido con sus lotes de nombres y lo abre para revisarlo ──
+const importarHoja = $('#importar-hoja');
+async function textoDeArchivo(archivo) {
+  if (/\.zip$/i.test(archivo.name) || /zip/.test(archivo.type)) {
+    const { unzipSync, strFromU8 } = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+    const zip = unzipSync(new Uint8Array(await archivo.arrayBuffer()), { filter: (f) => /\.txt$/i.test(f.name) });
+    const nombre = Object.keys(zip).sort((a, b) => /chat/i.test(b) - /chat/i.test(a))[0];
+    if (!nombre) throw new Error('El .zip no trae el texto del chat (.txt).');
+    return strFromU8(zip[nombre]);
+  }
+  return archivo.text();
+}
+function avisoImportar(texto) {
+  $('#importar-aviso').hidden = !texto;
+  $('#importar-aviso').textContent = texto;
+}
+$('#importar').addEventListener('click', () => {
+  $('#importar-form').reset();
+  avisoImportar('');
+  importarHoja.showModal();
+});
+importarHoja.querySelectorAll('[data-cerrar-importar]').forEach((b) => b.addEventListener('click', () => importarHoja.close()));
+importarHoja.addEventListener('click', (e) => { if (e.target === importarHoja) importarHoja.close(); });
+async function importarChat(texto) {
+  const r = CHAT.leerChat(texto, { figuras: FIGURAS, catalogo: PRODUCTOS });
+  if (!r.mensajes) return 'No parece un chat exportado de WhatsApp: no encontré mensajes con fecha y nombre.';
+  if (!r.lotes.length) return `Leí ${r.mensajes} mensajes de ${r.cliente || 'el cliente'}, pero no encontré listas de nombres numeradas (1. Ana, 2. Luis…). Captura el pedido a mano.`;
+  const avisos = [...r.avisos];
+  const otro = doc.pedidos.find((p) => activo(p) && (p.cliente || '').trim().toLowerCase() === r.cliente.trim().toLowerCase());
+  if (otro) avisos.unshift(`Ya hay un pedido activo de ${otro.cliente} (#${otro.folio}). Si es el mismo, cancela este y edita ese.`);
+  importarHoja.close();
+  abrirHoja(null, {
+    cliente: r.cliente,
+    fecha: r.fecha,
+    entrega: r.entrega,
+    nota: `Importado del chat de WhatsApp (${r.mensajes} mensajes).`,
+    items: [{ id: nuevoId('i'), producto: r.producto?.n || '', precio: r.producto?.u ?? '', cantidad: r.piezas,
+      lotes: r.lotes.map((l) => ({ id: nuevoId('l'), titulo: l.titulo, figura: l.figura, nombres: l.nombres })) }],
+    pagos: r.pago ? [{ id: nuevoId('g'), ...r.pago }] : [],
+    avisos,
+  });
+  return '';
+}
+$('#importar-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  avisoImportar('');
+  let texto = $('#importar-texto').value;
+  const archivo = $('#importar-archivo').files[0];
+  try {
+    if (archivo) texto = await textoDeArchivo(archivo);
+  } catch (err) {
+    avisoImportar(err.message || 'No se pudo abrir el archivo.');
+    return;
+  }
+  if (!texto.trim()) { avisoImportar('Sube el archivo del chat o pega el texto.'); return; }
+  avisoImportar(await importarChat(texto));
+});
+
 // ── Exportar a CSV (lo abre Excel) ──
 function exportar() {
   const filas = [['FOLIO', 'FECHA', 'CLIENTE', 'CONTACTO POR', 'CONTACTO', 'PRODUCTOS', 'PIEZAS', 'TOTAL', 'PAGADO', 'RESTA', 'ESTADO', 'ENTREGA', 'NOTA']];
@@ -924,7 +1135,7 @@ document.addEventListener('click', (e) => {
 });
 
 // Para pruebas automáticas
-window.pedidos = { todosLosPagos, get doc() { return doc; }, get pendientes() { return pendientes; }, get modo() { return modo; }, total, pagado, resta, celularWa, usuarioIg };
+window.pedidos = { importarChat, abrirHoja, get borrador() { return borrador; }, todosLosPagos, get doc() { return doc; }, get pendientes() { return pendientes; }, get modo() { return modo; }, total, pagado, resta, celularWa, usuarioIg };
 
 cargar();
 </script>
