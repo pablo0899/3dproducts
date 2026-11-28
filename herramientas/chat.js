@@ -38,6 +38,27 @@ function leerRenglon(linea, indice) {
   }
   return { nombre: limpiarNombre(limpia) };
 }
+// Lista de renglones. Si la mayoría trae la figura al final sin guion ("César pino", "Vale muñeco de nieve"), se
+// separa en todos; si son pocos, no (así "Miguel Ángel" o "Ana Estrella" en una lista de solo nombres se quedan enteros)
+function separarFigura(nombre, indice) {
+  const palabras = nombre.split(/\s+/);
+  for (let k = 1; k < palabras.length; k++) {
+    const fig = esFigura(palabras.slice(k).join(' '), indice);
+    if (fig) return { nombre: palabras.slice(0, k).join(' '), figura: fig };
+  }
+  return null;
+}
+function leerLista(lineas, indice) {
+  const renglones = lineas.map((l) => leerRenglon(l, indice)).filter(Boolean);
+  const sinFigura = renglones.filter((r) => !r.figura);
+  const separados = sinFigura.map((r) => separarFigura(r.nombre, indice));
+  const cuantos = separados.filter(Boolean).length;
+  if (cuantos >= 2 && cuantos >= Math.ceil(sinFigura.length * 0.6)) {
+    let k = 0;
+    return renglones.map((r) => (r.figura ? r : separados[k++] || r));
+  }
+  return renglones;
+}
 const limpiarNombre = (s) => String(s).trim().replace(/[.,;]+$/, '').replace(/\s+/g, ' ');
 
 // ── Precio con paquetes: el más bajo para exactamente q piezas ──
@@ -108,7 +129,7 @@ function leerChat(texto, { figuras = [], catalogo = [] } = {}) {
     const figurasLista = lineas.map((l) => esFigura(l, indice));
     if (numeradas.length >= 2 || (numeradas.length === 1 && lineas.length === 1 && lotes.length && +numeradas[0].match(NUMERADO)[1] === lotes.at(-1).ultimo + 1)) {
       const primero = +numeradas[0].match(NUMERADO)[1];
-      const nombres = numeradas.map((l) => leerRenglon(l, indice)).filter(Boolean);
+      const nombres = leerLista(numeradas, indice);
       const anterior = lotes.at(-1);
       if (anterior && primero > 1 && primero === anterior.ultimo + 1) {
         anterior.nombres.push(...nombres);
@@ -149,7 +170,13 @@ function leerChat(texto, { figuras = [], catalogo = [] } = {}) {
       const noReconocidas = l.figurasLista.filter((f) => !f.id).map((f) => f.texto);
       if (noReconocidas.length) avisos.push(`${lote.titulo}: no reconocí estas figuras: ${noReconocidas.join(', ')}.`);
     } else if (!figuraNota) {
-      avisos.push(`${lote.titulo}: el chat no dice qué figura; se puso ${nombreFig(lote.figura)}. Cámbiala si no es.`);
+      const sin = lote.nombres.filter((n) => !n.figura).length;
+      if (sin === lote.nombres.length) avisos.push(`${lote.titulo}: el chat no dice qué figura; se puso ${nombreFig(lote.figura)}. Cámbiala si no es.`);
+      else if (sin) avisos.push(`${lote.titulo}: ${sin} ${sin === 1 ? 'nombre no trae' : 'nombres no traen'} figura; se puso ${nombreFig(lote.figura)}.`);
+    }
+    // Solo cuando la figura venía pegada al nombre ("César pino"), no cuando llegó en una lista aparte
+    if (!l.figurasLista && lote.nombres.some((n) => n.figura)) {
+      avisos.push(`${lote.titulo}: leí la figura de cada nombre (${lote.nombres.slice(0, 3).map((n) => `${n.nombre} → ${nombreFig(n.figura || lote.figura)}`).join(', ')}…). Revisa que ningún apellido se haya tomado como figura.`);
     }
     return lote;
   });
@@ -177,9 +204,18 @@ function leerChat(texto, { figuras = [], catalogo = [] } = {}) {
     }
   }
 
-  return { cliente, fecha: ms[0]?.fecha || '', producto, lotes: resultado, piezas, total, entrega, pago, avisos, mensajes: ms.length };
+  // Contacto no guardado: WhatsApp exporta el número en lugar del nombre
+  let telefono = '';
+  let nombreCliente = cliente;
+  if (/^\+?[\d\s()-]{8,}$/.test(cliente)) {
+    telefono = cliente.replace(/\D/g, '').slice(-10);
+    nombreCliente = '';
+    avisos.unshift('El chat no trae el nombre del cliente, solo su número: escríbelo arriba.');
+  }
+
+  return { cliente: nombreCliente, telefono, fecha: ms[0]?.fecha || '', producto, lotes: resultado, piezas, total, entrega, pago, avisos, mensajes: ms.length };
 }
 
-const api = { leerChat, mensajes, leerRenglon, figuraEn, esFigura, indiceFiguras, mejorPrecio, normal };
+const api = { leerChat, mensajes, leerRenglon, leerLista, figuraEn, esFigura, indiceFiguras, mejorPrecio, normal };
 raiz.TallerChat = api;
 })(typeof window !== 'undefined' ? window : globalThis);

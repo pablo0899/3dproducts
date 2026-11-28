@@ -365,7 +365,7 @@ const total = (p) => (p.items || []).reduce((s, i) => s + importe(i), 0);
 // ── Lotes de nombres (cada lote: título con la entrega o nota, figura por defecto y nombres) ──
 // En la hoja cada lote se edita como texto, un nombre por renglón; "Luis — Osito" cambia la figura de ese nombre
 const textoLote = (l) => (l.nombres || []).map((n) => (n.figura && n.figura !== l.figura ? `${n.nombre} — ${nombreFigura(n.figura)}` : n.nombre)).join('\n');
-const nombresDeTexto = (t) => String(t || '').split('\n').map((x) => CHAT.leerRenglon(x, INDICE_FIG)).filter(Boolean);
+const nombresDeTexto = (t) => CHAT.leerLista(String(t || '').split('\n'), INDICE_FIG);
 const piezasLotes = (i) => (i.lotes || []).reduce((s, l) => s + nombresDeTexto(l.texto).length, 0);
 const llevaLotes = (i) => !!(i.lotes?.length || prodDe(i.producto)?.figuras);
 const nombresPedido = (p) => (p.items || []).reduce((s, i) => s + (i.lotes || []).reduce((a, l) => a + l.nombres.length, 0), 0);
@@ -718,7 +718,7 @@ function abrirHoja(pedido, previo = null) {
   $('#borrar').hidden = !pedido;
   const datos = pedido || previo;
   form.elements.cliente.value = datos?.cliente || '';
-  form.elements.contacto.value = pedido ? contactoVisible(pedido) : '';
+  form.elements.contacto.value = pedido ? contactoVisible(pedido) : previo?.contacto || '';
   form.elements.fecha.value = datos?.fecha || hoyISO();
   form.elements.entrega.value = datos?.entrega || '';
   form.elements.nota.value = datos?.nota || '';
@@ -1077,11 +1077,13 @@ async function importarChat(texto) {
   if (!r.mensajes) return 'No parece un chat exportado de WhatsApp: no encontré mensajes con fecha y nombre.';
   if (!r.lotes.length) return `Leí ${r.mensajes} mensajes de ${r.cliente || 'el cliente'}, pero no encontré listas de nombres numeradas (1. Ana, 2. Luis…). Captura el pedido a mano.`;
   const avisos = [...r.avisos];
-  const otro = doc.pedidos.find((p) => activo(p) && (p.cliente || '').trim().toLowerCase() === r.cliente.trim().toLowerCase());
+  const otro = doc.pedidos.find((p) => activo(p) && ((r.cliente && (p.cliente || '').trim().toLowerCase() === r.cliente.trim().toLowerCase())
+    || (r.telefono && viaDe(p) === 'celular' && contactoDe(p).replace(/\D/g, '').endsWith(r.telefono))));
   if (otro) avisos.unshift(`Ya hay un pedido activo de ${otro.cliente} (#${otro.folio}). Si es el mismo, cancela este y edita ese.`);
   importarHoja.close();
   abrirHoja(null, {
     cliente: r.cliente,
+    contacto: r.telefono ? celularVisible(r.telefono) : '',
     fecha: r.fecha,
     entrega: r.entrega,
     nota: `Importado del chat de WhatsApp (${r.mensajes} mensajes).`,
