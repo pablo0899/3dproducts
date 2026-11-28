@@ -130,6 +130,10 @@
   .lote .campo > span { font-size: 0.75rem; color: var(--suave); padding-right: 40px; }
   .lote textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
   .lote small { color: var(--suave); font-size: 0.78rem; }
+  .lote__vista { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .lote__vista li { padding: 4px 10px; border-radius: 999px; background: var(--tinte); font-size: 0.8rem; }
+  .lote__vista li b { font-weight: 600; }
+  .lote__vista li.propia { background: var(--ciruela); color: var(--marfil); }
   .enlace-3mf { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--ciruela); color: var(--marfil); font-weight: 600; text-decoration: none; }
   .enlace-3mf:hover { background: var(--ciruela-2); }
   .revision { margin: 0; padding: 10px 12px 10px 30px; border-radius: 10px; background: #FFF4D6; color: #5E4200; font-size: 0.85rem; line-height: 1.45; }
@@ -302,8 +306,8 @@
   </form>
 </dialog>
 
-<script src="catalogo.js"></script>
-<script src="chat.js"></script>
+<script src="catalogo.js?v=20261128c"></script>
+<script src="chat.js?v=20261128c"></script>
 <script>
 'use strict';
 // Seguimiento de pedidos: cliente, contacto (celular, Instagram o correo), productos con cantidad y precio, pagos (el primero es el
@@ -767,6 +771,17 @@ function pintarItems() {
     </div>${lotesHtml(i)}`).join('');
   pintarTotales();
 }
+// Cada nombre con la figura que de verdad lleva (la suya, o la del lote si no trae una)
+function vistaLote(l) {
+  return nombresDeTexto(l.texto).map((n) => `<li class="${n.figura && n.figura !== l.figura ? 'propia' : ''}"><b>${esc(n.nombre)}</b> · ${esc(nombreFigura(n.figura || l.figura))}</li>`).join('');
+}
+function etiquetaFiguraLote(l) {
+  const ns = nombresDeTexto(l.texto);
+  const sin = ns.filter((n) => !n.figura || n.figura === l.figura).length;
+  if (!ns.length || sin === ns.length) return 'Figura del lote';
+  if (!sin) return 'Figura para nombres sin figura (todos traen la suya)';
+  return sin === 1 ? 'Figura para el nombre que no trae una' : `Figura para los ${sin} nombres que no traen una`;
+}
 function lotesHtml(i) {
   if (!llevaLotes(i)) return '';
   const opciones = (sel) => FIGURAS.map((f) => `<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${esc(f.n)}</option>`).join('');
@@ -778,10 +793,11 @@ function lotesHtml(i) {
       <button type="button" class="quitar" data-quitar-lote="${esc(l.id)}" aria-label="Quitar lote ${k + 1}">×</button>
       <label class="campo"><span>Lote ${k + 1}: entrega o nota</span>
         <input data-lcampo="titulo" value="${esc(l.titulo)}" placeholder="Ej. Para el viernes" autocomplete="off"></label>
-      <label class="campo"><span>Figura del lote</span><select data-lcampo="figura">${opciones(l.figura)}</select></label>
+      <label class="campo"><span data-etiqueta-figura>${etiquetaFiguraLote(l)}</span><select data-lcampo="figura">${opciones(l.figura)}</select></label>
       <label class="campo"><span>Nombres, uno por renglón · <b data-cuenta-lote>${nombresDeTexto(l.texto).length}</b></span>
         <textarea data-lcampo="texto" rows="5" placeholder="Ana&#10;Luis — Osito" spellcheck="false">${esc(l.texto)}</textarea></label>
-      <small>Para darle otra figura a un nombre: «Luis — Osito».</small>
+      <small>Para darle otra figura a un nombre: «Luis — Osito» o «Luis osito».</small>
+      <ul class="lote__vista" data-vista-lote aria-label="Cada nombre con su figura">${vistaLote(l)}</ul>
     </div>`).join('')}
     <div class="botones-fila">
       <button type="button" class="agregar-renglon" data-agregar-lote="${esc(i.id)}">+ Lote de nombres</button>
@@ -802,6 +818,8 @@ function contarLotes(i, caja) {
   caja.querySelectorAll('[data-lote]').forEach((el) => {
     const l = i.lotes.find((x) => x.id === el.dataset.lote);
     el.querySelector('[data-cuenta-lote]').textContent = nombresDeTexto(l.texto).length;
+    el.querySelector('[data-vista-lote]').innerHTML = vistaLote(l);
+    el.querySelector('[data-etiqueta-figura]').textContent = etiquetaFiguraLote(l);
   });
   pintarTotales();
 }
