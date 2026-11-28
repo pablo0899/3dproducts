@@ -168,7 +168,7 @@ import opentype from 'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/openty
 import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
 import { zipSync } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/fflate.module.js';
-import { mallaNombre, leerFigura, acomodarEnPlacas, archivos3MF, CAMA } from './nombres.js';
+import { mallaNombre, mapaLibre, leerFigura, acomodarEnPlacas, archivos3MF, CAMA } from './nombres.js';
 
 const LOCAL = 'prismatix-nombres-v1';
 const FUENTES = [
@@ -219,6 +219,22 @@ function datos(id) {
   return datosCargados.get(id);
 }
 
+// Espacio libre de cada figura (para que el nombre no se salga) y nombres ya acomodados
+const mapasCargados = new Map();
+function mapa(id) {
+  if (!mapasCargados.has(id)) mapasCargados.set(id, datos(id).then((d) => mapaLibre(porId(id), d)));
+  return mapasCargados.get(id);
+}
+const mallasHechas = new Map();
+async function malla(f, id, nombre) {
+  const llave = `${estado.fuente}|${id}|${estado.tamano}|${nombre}`;
+  if (!mallasHechas.has(llave)) {
+    const m = await mapa(id).catch(() => null);   // sin la figura, se acomoda como antes (solo a lo ancho)
+    mallasHechas.set(llave, mallaNombre(f, porId(id), nombre, estado.tamano / 100, m));
+  }
+  return mallasHechas.get(llave);
+}
+
 // ── Lista de nombres ──
 const nombres = () => estado.texto.split('\n').map((s) => s.trim()).filter(Boolean);
 function filas() {
@@ -227,21 +243,26 @@ function filas() {
   return ns.map((n, i) => ({ nombre: n, figura: porId(estado.figuras[i]) ? estado.figuras[i] : estado.porDefecto }));
 }
 
+let turnoFilas = 0;
 async function pintarFilas() {
+  const turno = ++turnoFilas;
   const fs = filas();
   if (estado.sel >= fs.length) estado.sel = Math.max(0, fs.length - 1);
   const f = await fuente(estado.fuente);
+  const ms = await Promise.all(fs.map((r) => malla(f, r.figura, r.nombre)));
+  if (turno !== turnoFilas) return;   // la lista cambió mientras se acomodaban los nombres
   const opciones = figuras.map((x) => `<option value="${x.id}">${esc(x.nombre)}</option>`).join('');
   $('#filas').innerHTML = fs.map((r, i) => {
-    const m = mallaNombre(f, porId(r.figura), r.nombre, estado.tamano / 100);
+    const m = ms[i];
     const chico = m && m.alto < 6;   // con menos de 6 mm de alto las letras cuesta leerlas
-    const texto = !m ? 'Sin letras para dibujar' : chico
-      ? `Queda de ${m.alto.toFixed(1)} mm de alto (reducido al ${Math.round(m.escala * 100)}% para caber): puede costar leerlo. Prueba una figura con más espacio o un nombre más corto.`
-      : `${m.ancho.toFixed(0)} × ${m.alto.toFixed(0)} mm${m.escala < 0.98 ? ` · reducido al ${Math.round(m.escala * 100)}%` : ''}${m.grabado ? ' · grabado' : ''}`;
+    const texto = !m ? 'Sin letras para dibujar'
+      : m.seSale ? 'No cabe sin salirse de su espacio, ni moviéndolo ni reduciéndolo: prueba otra figura, otra letra o un nombre más corto.'
+      : chico ? `Queda de ${m.alto.toFixed(1)} mm de alto (reducido al ${Math.round(m.escala * 100)}% para caber): puede costar leerlo. Prueba una figura con más espacio o un nombre más corto.`
+      : `${m.ancho.toFixed(0)} × ${m.alto.toFixed(0)} mm${m.escala < 0.98 ? ` · reducido al ${Math.round(m.escala * 100)}%` : ''}${m.movido > 0.05 ? ` · movido ${m.movido.toFixed(1)} mm para no salirse` : ''}${m.grabado ? ' · grabado' : ''}`;
     return `<li class="fila" data-i="${i}" aria-current="${i === estado.sel}">
       <span class="fila__nombre" style="font-family:'${FUENTES.find((x) => x.id === estado.fuente).css}',cursive">${esc(r.nombre)}</span>
       <select data-i="${i}" aria-label="Figura para ${esc(r.nombre)}">${opciones.replace(`value="${r.figura}"`, `value="${r.figura}" selected`)}</select>
-      <span class="fila__estado ${chico || !m ? 'fila__estado--aviso' : ''}">${texto}</span></li>`;
+      <span class="fila__estado ${chico || !m || m.seSale ? 'fila__estado--aviso' : ''}">${texto}</span></li>`;
   }).join('');
 }
 
@@ -344,8 +365,9 @@ async function pintarVista() {
   const fig = porId(r.figura);
   $('#carga').textContent = 'Cargando figura…';
   const [geo, f] = await Promise.all([geoFigura(r.figura), fuente(estado.fuente)]);
+  const nombre = await malla(f, r.figura, r.nombre);
   if (turno !== turnoVista) return;
-  figuraEnVista = grupoFigura(r.figura, geo, mallaNombre(f, fig, r.nombre, estado.tamano / 100));
+  figuraEnVista = grupoFigura(r.figura, geo, nombre);
   escena.add(figuraEnVista);
   if (idEnVista !== r.figura) {   // al cambiar de figura, la cámara vuelve a verla de frente
     idEnVista = r.figura;
@@ -390,8 +412,9 @@ async function pintarPlacas() {
     for (const pos of p) {
       const r = fs[pos.i];
       const geo = await geoFigura(r.figura);
+      const nombre = await malla(f, r.figura, r.nombre);
       if (turno !== turnoPlacas) { liberar(grupo); return; }
-      const g = grupoFigura(r.figura, geo, mallaNombre(f, porId(r.figura), r.nombre, estado.tamano / 100));
+      const g = grupoFigura(r.figura, geo, nombre);
       g.position.set(pos.x, pos.y, 0);
       grupo.add(g);
     }
@@ -417,7 +440,7 @@ async function descargar(i) {
     for (const pos of p) {
       const r = fs[pos.i];
       const fig = porId(r.figura);
-      items.push({ titulo: `${r.nombre} · ${fig.nombre}`, figura: fig, datos: await datos(r.figura), nombre: mallaNombre(f, fig, r.nombre, estado.tamano / 100), x: pos.x, y: pos.y });
+      items.push({ titulo: `${r.nombre} · ${fig.nombre}`, figura: fig, datos: await datos(r.figura), nombre: await malla(f, r.figura, r.nombre), x: pos.x, y: pos.y });
     }
     await new Promise((ok) => setTimeout(ok, 30));   // deja que se vea el aviso antes del trabajo pesado
     const titulo = pedido ? `Pedido #${pedido.folio} · ${pedido.cliente}${loteSel !== 'todos' ? ' · ' + pedido.lotes[loteSel].titulo : ''} · placa ${i + 1}` : `Nombres · placa ${i + 1}`;

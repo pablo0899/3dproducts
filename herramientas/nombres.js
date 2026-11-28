@@ -80,28 +80,185 @@ function textoEnPiezas(fuente, texto) {
   return cacheTexto.get(llave);
 }
 
+// ── Espacio libre de cada figura ──
+// La zona del proyecto original solo trae el centro, el alto de la palabra "Name" y el ancho libre; no dice cuánto
+// espacio hay arriba y abajo, así que las letras con colita (G, g, y) o con remates altos se salían. Aquí se
+// dibuja en una cuadrícula de 0.2 mm dónde puede ir el nombre:
+//  · relieve: sobre la base, lejos de la orilla y de los adornos (glaseado)
+//  · grabado (gorro de Santa): dentro de la franja de glaseado donde iba el nombre
+const CELDA = 0.2;                                        // mm
+const MARGEN = { relieve: 0.7, grabado: 0.5 };            // mm de aire entre las letras y lo que no deben tocar
+
+function rasterTriangulos(malla, g) {
+  const { pos, tri } = malla;
+  const marca = new Uint8Array(g.w * g.h);
+  for (let t = 0; t < tri.length; t += 3) {
+    const ax = pos[tri[t] * 3], ay = pos[tri[t] * 3 + 1];
+    const bx = pos[tri[t + 1] * 3], by = pos[tri[t + 1] * 3 + 1];
+    const cx = pos[tri[t + 2] * 3], cy = pos[tri[t + 2] * 3 + 1];
+    const d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(d) < 1e-9) continue;                   // triángulos de pared (verticales) no cubren área
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - g.x0) / CELDA)), i1 = Math.min(g.w - 1, Math.floor((Math.max(ax, bx, cx) - g.x0) / CELDA));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - g.y0) / CELDA)), j1 = Math.min(g.h - 1, Math.floor((Math.max(ay, by, cy) - g.y0) / CELDA));
+    for (let j = j0; j <= j1; j++) {
+      const py = g.y0 + (j + 0.5) * CELDA;
+      for (let i = i0; i <= i1; i++) {
+        const px = g.x0 + (i + 0.5) * CELDA;
+        const w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / d;
+        const w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / d;
+        if (w0 >= -1e-6 && w1 >= -1e-6 && w0 + w1 <= 1 + 1e-6) marca[j * g.w + i] = 1;
+      }
+    }
+  }
+  return marca;
+}
+
+// Distancia (en celdas, chaflán 3-4) de cada celda a la celda "1" más cercana de `fuente`
+function distancia(fuente, w, h) {
+  const INF = 1e9, d = new Float32Array(w * h);
+  for (let k = 0; k < d.length; k++) d[k] = fuente[k] ? 0 : INF;
+  const at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? 0 : d[j * w + i]);   // fuera de la cuadrícula cuenta como "1"
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i;
+    if (!d[k]) continue;
+    d[k] = Math.min(d[k], at(i - 1, j) + 3, at(i, j - 1) + 3, at(i - 1, j - 1) + 4, at(i + 1, j - 1) + 4);
+  }
+  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) {
+    const k = j * w + i;
+    if (!d[k]) continue;
+    d[k] = Math.min(d[k], at(i + 1, j) + 3, at(i, j + 1) + 3, at(i + 1, j + 1) + 4, at(i - 1, j + 1) + 4);
+  }
+  for (let k = 0; k < d.length; k++) d[k] /= 3;
+  return d;
+}
+
+// Celdas conectadas a (i, j) dentro de `marca`
+function componente(marca, w, h, i, j) {
+  const sale = new Uint8Array(w * h);
+  if (!marca[j * w + i]) return sale;
+  const pila = [j * w + i];
+  sale[j * w + i] = 1;
+  while (pila.length) {
+    const k = pila.pop(), x = k % w, y = (k - x) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, nk = ny * w + nx;
+      if (nx >= 0 && ny >= 0 && nx < w && ny < h && marca[nk] && !sale[nk]) { sale[nk] = 1; pila.push(nk); }
+    }
+  }
+  return sale;
+}
+
+// Mapa de dónde puede ir el nombre en esta figura (se calcula una vez por figura)
+export function mapaLibre(figura, datos) {
+  const [W, H] = figura.tamano;
+  const g = { x0: -W / 2 - 1, y0: -H / 2 - 1, w: Math.ceil((W + 2) / CELDA), h: Math.ceil((H + 2) / CELDA) };
+  const base = rasterTriangulos(datos.base, g);
+  const adornos = rasterTriangulos(datos.adornos, g);
+  const z = figura.nombreZona;
+  const tipo = z.tipo === 'grabado' ? 'grabado' : 'relieve';
+  const prohibido = new Uint8Array(g.w * g.h);
+  if (tipo === 'grabado') {
+    // La franja de glaseado que contiene el centro de la zona (o la más cercana a él)
+    let ci = Math.floor((z.x - g.x0) / CELDA), cj = Math.floor((z.y - g.y0) / CELDA);
+    if (!adornos[cj * g.w + ci]) {
+      let mejor = Infinity;
+      for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+        const dd = (i - ci) ** 2 + (j - cj) ** 2;
+        if (adornos[j * g.w + i] && dd < mejor) { mejor = dd; ci = i; cj = j; }
+      }
+    }
+    const franja = componente(adornos, g.w, g.h, ci, cj);
+    for (let k = 0; k < prohibido.length; k++) prohibido[k] = franja[k] ? 0 : 1;
+  } else {
+    for (let k = 0; k < prohibido.length; k++) prohibido[k] = !base[k] || adornos[k] ? 1 : 0;
+  }
+  const d = distancia(prohibido, g.w, g.h);
+  const libre = new Uint8Array(g.w * g.h);
+  const m = MARGEN[tipo];
+  for (let k = 0; k < libre.length; k++) libre[k] = d[k] * CELDA > m ? 1 : 0;
+  return { ...g, libre, tipo };
+}
+
+// Cuántas celdas del nombre caen fuera del espacio libre (relleno par-impar por renglones)
+function celdasFuera(piezas, mapa) {
+  const aristas = [];
+  for (const pz of piezas) for (const r of [pz.exterior, ...pz.huecos]) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) aristas.push(r[j][0], r[j][1], r[i][0], r[i][1]);
+  }
+  let y0 = Infinity, y1 = -Infinity;
+  for (let k = 1; k < aristas.length; k += 2) { y0 = Math.min(y0, aristas[k]); y1 = Math.max(y1, aristas[k]); }
+  let fuera = 0, total = 0;
+  const j0 = Math.floor((y0 - mapa.y0) / CELDA), j1 = Math.ceil((y1 - mapa.y0) / CELDA);
+  const xs = [];
+  for (let j = j0; j <= j1; j++) {
+    const py = mapa.y0 + (j + 0.5) * CELDA;
+    xs.length = 0;
+    for (let k = 0; k < aristas.length; k += 4) {
+      const ay = aristas[k + 1], by = aristas[k + 3];
+      if ((ay > py) !== (by > py)) xs.push(aristas[k] + ((py - ay) / (by - ay)) * (aristas[k + 2] - aristas[k]));
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const i0 = Math.ceil((xs[k] - mapa.x0) / CELDA - 0.5), i1 = Math.floor((xs[k + 1] - mapa.x0) / CELDA - 0.5);
+      for (let i = i0; i <= i1; i++) {
+        total++;
+        if (i < 0 || j < 0 || i >= mapa.w || j >= mapa.h || !mapa.libre[j * mapa.w + i]) fuera++;
+      }
+    }
+  }
+  return { fuera, total };
+}
+
 // ── Acomodar el nombre en la zona de la figura ──
 // La altura se toma de la palabra "Name" del proyecto original (misma altura de mayúscula en cualquier
-// fuente); si el nombre no cabe a lo ancho, se reduce. Devuelve los polígonos ya en mm.
-export function acomodarNombre(fuente, figura, texto, tamano = 1) {
+// fuente); si no cabe a lo ancho, se reduce. Con el mapa de espacio libre (mapaLibre) además se revisa
+// cada parte de las letras: si algo se sale, se mueve un poco arriba/abajo/a los lados y, si no basta, se
+// reduce. Devuelve los polígonos ya en mm.
+export function acomodarNombre(fuente, figura, texto, tamano = 1, mapa = null) {
   const z = figura.nombreZona;
   const piezas = textoEnPiezas(fuente, texto.trim());
   if (!piezas.length) return null;
   const ref = caja(textoEnPiezas(fuente, 'Name'));
   const cj = caja(piezas);
   const ideal = (z.alto / ref.h) * tamano;
-  const escala = Math.min(ideal, z.anchoMax / cj.w);
   const cx = (cj.x0 + cj.x1) / 2, cy = (ref.y0 + ref.y1) / 2;   // centrado a lo ancho; renglón como "Name"
   const a = (z.angulo * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
-  const mover = (p) => p.map(([x, y]) => {
-    const u = (x - cx) * escala, v = (y - cy) * escala;
-    return [z.x + u * co - v * si, z.y + u * si + v * co];
-  });
+  const colocar = (escala, du, dv) => {
+    const mover = (p) => p.map(([x, y]) => {
+      const u = (x - cx) * escala + du, v = (y - cy) * escala + dv;
+      return [z.x + u * co - v * si, z.y + u * si + v * co];
+    });
+    return piezas.map((pz) => ({ exterior: mover(pz.exterior), huecos: pz.huecos.map(mover) }));
+  };
+  let escala = Math.min(ideal, z.anchoMax / cj.w);
+  let du = 0, dv = 0, seSale = false;
+  if (mapa) {
+    // Desplazamientos a probar, de menor a mayor (mm): primero arriba/abajo, luego también a los lados
+    const pasos = [0];
+    for (let k = 0.4; k <= 4.01; k += 0.4) pasos.push(+k.toFixed(1), -k.toFixed(1));
+    const lados = [0, 0.6, -0.6, 1.2, -1.2];
+    const minimo = escala * 0.35;
+    let hallado = null, mejor = null;
+    for (let e = escala; e >= minimo && !hallado; e *= 0.96) {
+      for (const sv of pasos) {
+        for (const su of lados) {
+          const { fuera, total } = celdasFuera(colocar(e, su, sv), mapa);
+          if (!fuera) { hallado = { e, su, sv }; break; }
+          if (!mejor || fuera / total < mejor.f) mejor = { e, su, sv, f: fuera / total };
+        }
+        if (hallado) break;
+      }
+    }
+    const r = hallado || mejor;
+    escala = r.e; du = r.su; dv = r.sv; seSale = !hallado;
+  }
   return {
-    piezas: piezas.map((pz) => ({ exterior: mover(pz.exterior), huecos: pz.huecos.map(mover) })),
+    piezas: colocar(escala, du, dv),
     escala: escala / ideal,                         // 1 = tamaño completo; menos = se redujo para caber
     alto: (z.alto * escala) / (z.alto / ref.h),     // alto de mayúscula aproximado en mm
     ancho: cj.w * escala,
+    movido: Math.hypot(du, dv),                     // mm que se movió para no salirse
+    seSale,                                         // true si ni moviéndolo ni reduciéndolo cupo
   };
 }
 
@@ -145,8 +302,8 @@ export function extruir(piezas, z0, z1) {
 }
 
 // Pieza del nombre lista para la figura: relieve sobre la base, o grabado si así venía el original
-export function mallaNombre(fuente, figura, texto, tamano = 1) {
-  const n = acomodarNombre(fuente, figura, texto, tamano);
+export function mallaNombre(fuente, figura, texto, tamano = 1, mapa = null) {
+  const n = acomodarNombre(fuente, figura, texto, tamano, mapa);
   if (!n) return null;
   const grabado = figura.nombreZona.tipo === 'grabado';
   const relieve = figura.altoTotal - figura.altoBase;
