@@ -301,6 +301,11 @@ export function extruir(piezas, z0, z1) {
   return { pos: new Float32Array(pos), tri: new Uint32Array(tri) };
 }
 
+// Cuánto se mete el nombre en relieve dentro de la base. Si empezara justo en la superficie, solo la tocaría y
+// en el slicer podía quedar "volando" (pasó con el hombre de jengibre, 2026-11-29): hundido 0.7 mm queda anclado.
+// Por arriba se ve igual (termina a la misma altura que el glaseado) y lo hundido no se ve: queda dentro de la galleta.
+export const HUNDIR_NOMBRE = 0.7;
+
 // Pieza del nombre lista para la figura: relieve sobre la base, o grabado si así venía el original
 export function mallaNombre(fuente, figura, texto, tamano = 1, mapa = null) {
   const n = acomodarNombre(fuente, figura, texto, tamano, mapa);
@@ -309,7 +314,7 @@ export function mallaNombre(fuente, figura, texto, tamano = 1, mapa = null) {
   const relieve = figura.altoTotal - figura.altoBase;
   const malla = grabado
     ? extruir(n.piezas, figura.altoTotal - relieve, figura.altoTotal + 0.4)   // se resta: deja ver la base
-    : extruir(n.piezas, figura.altoBase, figura.altoTotal);
+    : extruir(n.piezas, Math.max(0.2, figura.altoBase - HUNDIR_NOMBRE), figura.altoTotal);
   return { ...n, ...malla, grabado };
 }
 
@@ -387,6 +392,8 @@ function juntar(trozos) {
 
 // items: [{ titulo, figura (json), datos (leerFigura), nombre (mallaNombre), x, y }]
 // Devuelve los archivos del 3MF (para fflate.zip)
+export const FIL_GLASEADO = 1;   // blanco
+export const FIL_BASE = 2;       // café
 export function archivos3MF(items, titulo = 'Figuras con nombre') {
   const archivos = {};
   const objetos = [];
@@ -413,11 +420,13 @@ export function archivos3MF(items, titulo = 'Figuras con nombre') {
       def: `<object id="${idObj}" type="model" name="${xml(it.titulo)}"><components>${comp(idBase)}${idAdornos ? comp(idAdornos) : ''}${idNombre ? comp(idNombre) : ''}</components></object>`,
       item: `<item objectid="${idObj}" transform="1 0 0 0 1 0 0 0 1 ${it.x.toFixed(3)} ${it.y.toFixed(3)} 0" printable="1"/>`,
     });
+    // Filamentos como en el proyecto original de Dave W (pedido del usuario, 2026-11-29): el 1 es el blanco
+    // (glaseado y nombre) y el 2 el café (base, que es también el filamento del objeto)
     const parte = (pid, nombre, ext, tipo = 'normal_part') =>
       `<part id="${pid}" subtype="${tipo}"><metadata key="name" value="${xml(nombre)}"/><metadata key="extruder" value="${ext}"/></part>`;
-    config.push(`<object id="${idObj}"><metadata key="name" value="${xml(it.titulo)}"/><metadata key="extruder" value="1"/>` +
-      parte(idBase, 'Base', 1) + (idAdornos ? parte(idAdornos, 'Glaseado', 2) : '') +
-      (idNombre ? (it.nombre.grabado ? parte(idNombre, 'Nombre (grabado)', 1, 'negative_part') : parte(idNombre, 'Nombre', 2)) : '') +
+    config.push(`<object id="${idObj}"><metadata key="name" value="${xml(it.titulo)}"/><metadata key="extruder" value="${FIL_BASE}"/>` +
+      parte(idBase, 'Base', FIL_BASE) + (idAdornos ? parte(idAdornos, 'Glaseado', FIL_GLASEADO) : '') +
+      (idNombre ? (it.nombre.grabado ? parte(idNombre, 'Nombre (grabado)', FIL_BASE, 'negative_part') : parte(idNombre, 'Nombre', FIL_GLASEADO)) : '') +
       '</object>');
   });
 
@@ -429,6 +438,6 @@ export function archivos3MF(items, titulo = 'Figuras con nombre') {
     `<metadata name="Application">BambuStudio-02.04.00.00</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><metadata name="Title">${xml(titulo)}</metadata>` +
     `<resources>${objetos.map((o) => o.def).join('')}</resources><build>${objetos.map((o) => o.item).join('')}</build></model>`);
   archivos['Metadata/model_settings.config'] = ENC.encode(CAB + `<config>${config.join('')}</config>`);
-  archivos['Metadata/LEEME.txt'] = ENC.encode(`${titulo}\n\nFilamento 1: base (galleta).\nFilamento 2: glaseado y nombre.\nCama de 256 × 256 mm (Centauri Carbon 2). Revisa las asignaciones en "Objetos" antes de laminar.\n`);
+  archivos['Metadata/LEEME.txt'] = ENC.encode(`${titulo}\n\nFilamento 1 (blanco): glaseado y nombre.\nFilamento 2 (café): base (galleta).\nCama de 256 × 256 mm (Centauri Carbon 2). Revisa las asignaciones en "Objetos" antes de laminar.\n`);
   return archivos;
 }
