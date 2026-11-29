@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="taller.css">
+<link rel="stylesheet" href="taller.css?v=20261129">
 <style>
   /* Cotizador: capas de costo a la izquierda y el ticket con el precio a la derecha (en el celular, el
      ticket va abajo y el precio queda en una barra fija). Los precios se guardan en este navegador. */
@@ -101,6 +101,9 @@
   }
   .barra-precio small { display: block; color: rgb(253 251 247 / 0.75); font-size: 0.75rem; }
   .barra-precio .t { font-family: var(--display); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  /* En el celular va encima del menú de abajo (taller.css); desde 768 px el menú sube a la cabecera */
+  .barra-precio { bottom: var(--alto-menu); padding-bottom: 10px; }
+  @media (min-width: 768px) { .barra-precio { padding-bottom: calc(10px + env(safe-area-inset-bottom)); } }
 
 
   /* Modos: pedido del catálogo o pieza a la medida */

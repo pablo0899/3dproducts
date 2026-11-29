@@ -1,4 +1,22 @@
-# Cloudflare Pages: caché larga para archivos que no cambian de nombre
+# Encabezados de Cloudflare (Workers con assets estáticos también lee este archivo)
+
+# Seguridad en todo el sitio (revisión del 2026-11-29). El sitio es estático, sin sesión ni datos de clientes,
+# así que no lleva una CSP estricta de scripts (podría romper el visor 360°, la realidad aumentada o el árbol
+# de Navidad); sí lo que no rompe nada:
+# - HSTS: el navegador siempre usa HTTPS (también en www y herramienta)
+# - frame-ancestors / X-Frame-Options: otra página no puede meter el sitio en un iframe (clickjacking)
+# - nosniff, Referrer-Policy y Permissions-Policy (el sitio no usa micrófono, ubicación ni pagos; la cámara y
+#   el seguimiento XR se dejan para la realidad aumentada del visor)
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: microphone=(), geolocation=(), payment=(), usb=(), camera=(self), xr-spatial-tracking=(self)
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+# Caché larga para archivos que no cambian de nombre
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 

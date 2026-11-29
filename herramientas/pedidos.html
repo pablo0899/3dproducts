@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="taller.css">
+<link rel="stylesheet" href="taller.css?v=20261129">
 <style>
   /* ── Resumen en la cabecera ── */
   .resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
@@ -20,38 +20,99 @@
   .resumen .resumen__alerta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgb(216 58 107 / 0.22); }
   .resumen__alerta button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--marfil); color: var(--ciruela); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 
-  /* ── Lista de pedidos ── */
-  .pedidos { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; }
-  .pedido {
-    display: grid; gap: 8px; width: 100%; padding: 16px; border: 0; border-radius: var(--radio);
-    background: var(--blanco); box-shadow: var(--sombra); text-align: left; cursor: pointer;
-  }
-  .pedido:hover { box-shadow: 0 0 0 1px rgb(58 36 59 / 0.12), var(--sombra); }
-  .pedido--apagado { opacity: 0.62; }
-  .pedido__cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .pedido__cliente { font-weight: 600; font-size: 1.05rem; line-height: 1.3; }
+  /* ── Tabla de pedidos: todos (activos e históricos) en una sola tabla ── */
   .pedido__folio { color: var(--suave); font-weight: 500; font-variant-numeric: tabular-nums; }
-  .pedido__productos { color: var(--suave); font-size: 0.9rem; line-height: 1.4; }
-  .pedido__entrega { font-size: 0.85rem; font-weight: 500; }
-  .pedido__entrega--tarde { color: var(--berry-texto); font-weight: 600; }
-  .pedido__entrega--pronto { color: var(--terracota-texto); font-weight: 600; }
-  .etiqueta-estado {
-    flex: none; padding: 3px 10px; border-radius: 999px; background: rgb(58 36 59 / 0.07);
-    font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+  .tabla-caja {
+    margin: 8px 0 0; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra);
+    overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
   }
-  .etiqueta-estado--proceso { background: #F6E3DC; color: var(--terracota-texto); }
-  .etiqueta-estado--listo { background: var(--ciruela); color: var(--marfil); }
-  .etiqueta-estado--cancelado { background: none; box-shadow: inset 0 0 0 1px rgb(58 36 59 / 0.25); color: var(--suave); }
-  .dinero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 0.85rem; color: var(--suave); font-variant-numeric: tabular-nums; }
-  .dinero b { color: var(--ciruela); font-weight: 600; }
-  .dinero .resta { margin-left: auto; color: var(--terracota-texto); font-size: 1rem; font-weight: 600; }
-  .dinero .liquidado { margin-left: auto; color: var(--ciruela); font-weight: 600; }
+  .tabla { width: 100%; min-width: 860px; border-collapse: separate; border-spacing: 0; font-size: 0.9rem; }
+  .tabla th, .tabla td { padding: 10px 12px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: middle; }
+  .tabla thead th { position: sticky; top: 0; z-index: 1; background: var(--tinte); font-size: 0.78rem; font-weight: 600; color: var(--suave); white-space: nowrap; }
+  .tabla th button {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; cursor: pointer;
+  }
+  .tabla th button:hover { color: var(--ciruela); }
+  .tabla th[aria-sort] button { color: var(--ciruela); }
+  .tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tabla th.num button { flex-direction: row-reverse; }
+  .tabla tbody tr { cursor: pointer; }
+  .tabla tbody tr:hover td { background: #FBF6F3; }
+  .tabla tbody tr:last-child td { border-bottom: 0; }
+  /* La columna del cliente se queda fija al deslizar la tabla de lado en el teléfono */
+  .tabla .col-cliente { position: sticky; left: 0; z-index: 1; background: var(--blanco); min-width: 128px; max-width: 200px; box-shadow: 1px 0 0 var(--borde); }
+  .tabla thead .col-cliente { z-index: 2; background: var(--tinte); }
+  .fila-cliente {
+    display: block; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; text-align: left;
+    color: var(--ciruela); font: inherit; font-weight: 600; line-height: 1.3; cursor: pointer; overflow-wrap: anywhere;
+  }
+  .fila-cliente small { display: block; color: var(--suave); font-size: 0.75rem; font-weight: 500; }
+  .col-productos { min-width: 240px; max-width: 360px; line-height: 1.35; }
+  .items-celda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .items-celda li { color: var(--ciruela); }
+  /* La personalización de cada producto (colores, sabores, diseño…), debajo de su nombre */
+  .items-celda small, .col-productos > small { display: block; color: var(--suave); font-size: 0.8rem; }
+  .items-celda small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .col-productos > small { margin-top: 6px; }
+  .fila--apagada td:not(.col-estado) { color: var(--suave); }
+  .fila--apagada .fila-cliente { color: var(--suave); font-weight: 500; }
+  .fecha-celda { white-space: nowrap; }
+  .fecha-celda small { display: block; font-size: 0.75rem; font-weight: 600; }
+  .fecha-celda--tarde small { color: var(--berry-texto); }
+  .fecha-celda--pronto small { color: var(--terracota-texto); }
+  .celda-resta { color: var(--terracota-texto); font-weight: 600; }
+  .celda-ok { color: var(--suave); }
+  .estado-select {
+    min-height: 36px; padding: 0 28px 0 12px; border: 0; border-radius: 999px; background-color: rgb(58 36 59 / 0.07);
+    color: var(--ciruela); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%233A243B' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+  }
+  .estado-select--proceso { background-color: #F6E3DC; color: var(--terracota-texto); }
+  .estado-select--listo { background-color: var(--ciruela); color: var(--marfil); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23FDFBF7' stroke-width='1.5'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E"); }
+  .estado-select--entregado { background-color: #E4EFE7; color: #1F5A3A; }
+  .estado-select--cancelado { background-color: transparent; box-shadow: inset 0 0 0 1px rgb(58 36 59 / 0.25); color: var(--suave); }
+  .tabla tfoot td { border-bottom: 0; border-top: 2px solid var(--borde); background: var(--tinte); font-weight: 600; }
+  .tabla tfoot .col-cliente { background: var(--tinte); }
+  .tabla-ayuda { margin: 8px 0 0; color: var(--suave); font-size: 0.8rem; }
+  .celda-descuento { display: block; color: var(--berry-texto); font-size: 0.75rem; font-weight: 600; }
+
+  /* ── Códigos de descuento ── */
+  .codigos-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 0; }
+  .codigos-cabeza .boton { flex: 0 0 auto; width: auto; }
+  .codigos-cabeza .boton-texto { margin: 0; }
+  .codigo-texto { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+  .pastilla { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgb(58 36 59 / 0.07); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+  .pastilla--disponible { background: #E4EFE7; color: #1F5A3A; }
+  .pastilla--usado { background: var(--ciruela); color: var(--marfil); }
+  .pastilla--vencido, .pastilla--anulado { background: transparent; box-shadow: inset 0 0 0 1px rgb(58 36 59 / 0.25); color: var(--suave); }
+  .enlace-pedido { padding: 0; border: 0; background: none; color: var(--berry-texto); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .tabla--codigos { min-width: 720px; }
+  .codigo-fila { display: flex; gap: 8px; }
+  .codigo-fila input { flex: 1; min-width: 0; text-transform: uppercase; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.04em; }
+  .codigo-fila .boton { flex: 0 0 auto; width: auto; }
+  .codigo-aplicado { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ciruela); color: var(--marfil); font-size: 0.9rem; }
+  .codigo-aplicado span { flex: 1; line-height: 1.4; }
+  .codigo-aplicado small { display: block; color: rgb(253 251 247 / 0.75); font-size: 0.78rem; }
+  .codigo-aplicado button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--marfil); color: var(--ciruela); font-weight: 600; cursor: pointer; }
+  .codigo-aviso { margin: 0; padding: 10px 12px; border-radius: 10px; background: #FFF4D6; color: #5E4200; font-size: 0.85rem; line-height: 1.45; }
+  .codigo-aviso--error { background: var(--tinte); color: var(--berry-texto); font-weight: 500; }
+  .subtotal-linea { margin: 0 0 -6px; color: var(--suave); font-size: 0.85rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .subtotal-linea b { color: var(--berry-texto); }
+  .casilla { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.9rem; }
+  .casilla input { width: 20px; height: 20px; accent-color: var(--ciruela); }
+  @media (min-width: 900px) { .tabla-ayuda { display: none; } }
   .avance { height: 4px; border-radius: 2px; background: rgb(58 36 59 / 0.08); overflow: hidden; }
   .avance span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--berry), #E07A5F); }
   .extra { margin-top: 32px; display: grid; gap: 12px; }
 
   /* ── Historial de pagos ── */
-  .vistas { justify-self: start; }
+  /* Pedidos | Pagos | Códigos: a todo lo ancho en el celular, como un control segmentado */
+  .vistas { display: flex; }
+  .vistas button { flex: 1; }
+  @media (min-width: 640px) { .vistas { display: inline-flex; justify-self: start; } .vistas button { flex: none; padding: 0 20px; } }
   .cobros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
   .cobros li { padding: 12px; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); }
   .cobros strong { display: block; font-family: var(--display); font-size: 1.25rem; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -95,6 +156,8 @@
   .renglon__nombre { font-size: 0.8rem; font-weight: 600; color: var(--berry-texto); }
   .renglon__subtotal { grid-column: 1 / -1; margin: -2px 0 0; color: var(--suave); font-size: 0.8rem; text-align: right; font-variant-numeric: tabular-nums; }
   .renglon__subtotal:empty { display: none; }
+  .renglon textarea { min-height: 64px; max-height: 200px; resize: vertical; line-height: 1.45; field-sizing: content; }
+  .renglon .campo small { color: var(--suave); font-size: 0.75rem; }
   .quitar { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--berry-texto); font-size: 1.4rem; cursor: pointer; }
   .quitar:hover { background: var(--tinte); }
   .agregar-renglon { justify-self: start; min-height: 44px; padding: 0 16px; border: 1px dashed rgb(58 36 59 / 0.3); border-radius: 999px; background: none; color: var(--berry-texto); font-weight: 600; cursor: pointer; }
@@ -141,7 +204,9 @@
   .revision__titulo { margin-left: -18px; list-style: none; font-weight: 600; }
   .nota-hoja { margin: 0; color: var(--suave); font-size: 0.85rem; line-height: 1.5; }
   .flotante { gap: 8px; }
-  .flotante .boton--secundario { flex: 0 1 auto; width: auto; background: var(--blanco); }
+  .flotante .boton--secundario { flex: 0 0 auto; width: auto; padding: 0 18px; background: var(--blanco); white-space: nowrap; }
+  .flotante .boton { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; padding: 0 18px; white-space: nowrap; }
+  @media (min-width: 900px) { .flotante .boton { flex: none; padding: 0 26px; } }
 
   @media (min-width: 480px) {
     .renglon--pago { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -151,11 +216,9 @@
     .cobros { grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); }
     .cobros strong { font-size: 1.6rem; }
     .cobros .cobros__total { grid-column: auto; }
-    .pedidos { grid-template-columns: repeat(2, 1fr); }
     .resumen { grid-template-columns: repeat(3, 1fr) 1.6fr; }
     .resumen .resumen__alerta { grid-column: auto; }
   }
-  @media (min-width: 1000px) { .pedidos { grid-template-columns: repeat(3, 1fr); } }
 </style>
 </head>
 <body>
@@ -185,6 +248,7 @@
     <div class="segmentos vistas" role="group" aria-label="Ver">
       <button type="button" data-vista="pedidos" aria-pressed="true">Pedidos</button>
       <button type="button" data-vista="pagos" aria-pressed="false">Pagos</button>
+      <button type="button" data-vista="codigos" aria-pressed="false">Códigos</button>
     </div>
     <label class="busqueda">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -194,14 +258,15 @@
   </div>
   <div id="contenido"></div>
   <div class="extra">
-    <button type="button" class="boton-texto" id="exportar">Descargar pedidos para Excel (.csv)</button>
-    <button type="button" class="boton-texto" id="exportar-pagos">Descargar pagos para Excel (.csv)</button>
+    <button type="button" class="boton-texto" id="exportar" data-solo-vista="pedidos">Descargar pedidos para Excel (.csv)</button>
+    <button type="button" class="boton-texto" id="exportar-pagos" data-solo-vista="pagos" hidden>Descargar pagos para Excel (.csv)</button>
   </div>
 </main>
 
 <div class="flotante">
-  <button type="button" class="boton boton--secundario" id="importar">Importar chat</button>
-  <button type="button" class="boton" id="agregar"><span aria-hidden="true">＋</span> Nuevo pedido</button>
+  <button type="button" class="boton boton--secundario" id="importar" data-solo-vista="pedidos">Importar chat</button>
+  <button type="button" class="boton" id="agregar" data-solo-vista="pedidos pagos"><span aria-hidden="true">＋</span> Nuevo pedido</button>
+  <button type="button" class="boton" id="generar-codigos" data-solo-vista="codigos" hidden><span aria-hidden="true">＋</span> Generar códigos</button>
 </div>
 
 <datalist id="productos-conocidos"></datalist>
@@ -237,6 +302,16 @@
       <button type="button" class="agregar-renglon" id="agregar-item">+ Agregar producto</button>
     </div>
 
+    <div class="seccion-hoja">
+      <p class="seccion-hoja__titulo">Código de descuento</p>
+      <div class="codigo-fila" id="codigo-fila">
+        <input id="codigo-entrada" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. GR-7KQ4XM" aria-label="Código de descuento">
+        <button type="button" class="boton boton--secundario" id="codigo-aplicar">Aplicar</button>
+      </div>
+      <div class="codigo-aplicado" id="codigo-aplicado" hidden></div>
+      <p class="codigo-aviso" id="codigo-aviso" role="alert" hidden></p>
+    </div>
+
     <div class="campos">
       <label class="campo">
         <span>Fecha del pedido</span>
@@ -261,6 +336,7 @@
       </div>
     </div>
 
+    <p class="subtotal-linea" id="t-descuento" hidden></p>
     <dl class="totales" aria-live="polite">
       <div><dt>Total</dt><dd id="t-total">$0</dd></div>
       <div><dt>Pagado</dt><dd id="t-pagado">$0</dd></div>
@@ -306,6 +382,58 @@
   </form>
 </dialog>
 
+<!-- Generar códigos de descuento: un lote de códigos al azar, de un solo uso -->
+<dialog id="generar-hoja" aria-labelledby="generar-titulo">
+  <form class="hoja" id="generar-form" novalidate>
+    <span class="hoja__asa" aria-hidden="true"></span>
+    <div class="hoja__cabeza">
+      <h2 id="generar-titulo">Generar códigos</h2>
+      <button type="button" class="cerrar" data-cerrar-generar aria-label="Cerrar">×</button>
+    </div>
+    <p class="nota-hoja">Cada código lleva 6 letras y números al azar (sin 0, O, 1, I ni L, que se confunden) y sirve una sola vez. Al guardarlos puedes descargar el CSV con el código, el folio y el enlace del QR para hacer las tarjetas.</p>
+    <div class="campo campo--ancho">
+      <span id="gen-tipo-titulo">Tipo</span>
+      <div class="chips" id="gen-tipos" role="group" aria-labelledby="gen-tipo-titulo"></div>
+    </div>
+    <div class="campos">
+      <label class="campo"><span>Descuento (%)</span><input name="pct" type="number" inputmode="numeric" min="1" max="100" step="1"></label>
+      <label class="campo"><span>Cantidad de códigos</span><input name="cantidad" type="number" inputmode="numeric" min="1" max="500" step="1" value="10"></label>
+      <label class="campo"><span>Compra mínima</span><input name="minimo" type="number" inputmode="decimal" min="0" step="any" placeholder="$"></label>
+      <label class="campo"><span>Válido hasta</span><input name="vence" type="date"></label>
+      <label class="campo campo--ancho"><span>Aliado <small>(opcional)</small></span><input name="aliado" autocomplete="off" placeholder="Ej. Café La Parroquia"></label>
+      <label class="campo campo--ancho"><span>Nombre del lote <small>(opcional)</small></span><input name="lote" autocomplete="off" placeholder="Ej. Tarjetas Gracias · enero"></label>
+    </div>
+    <p class="aviso-hoja" id="generar-aviso" role="alert" hidden></p>
+    <div class="hoja__acciones">
+      <button type="button" class="boton boton--secundario" data-cerrar-generar>Cancelar</button>
+      <button type="submit" class="boton">Generar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Un código: a quién se le dio, de qué aliado, nota y anularlo si se perdió la tarjeta -->
+<dialog id="codigo-hoja" aria-labelledby="codigo-titulo">
+  <form class="hoja" id="codigo-form" novalidate>
+    <span class="hoja__asa" aria-hidden="true"></span>
+    <div class="hoja__cabeza">
+      <h2 id="codigo-titulo">Código</h2>
+      <button type="button" class="cerrar" data-cerrar-codigo aria-label="Cerrar">×</button>
+    </div>
+    <p class="nota-hoja" id="codigo-resumen"></p>
+    <div class="campos">
+      <label class="campo campo--ancho"><span>Se le dio a <small>(opcional)</small></span><input name="entregadoA" autocomplete="off" placeholder="Cliente o pedido con el que se entregó la tarjeta"></label>
+      <label class="campo campo--ancho"><span>Aliado <small>(opcional)</small></span><input name="aliado" autocomplete="off" list="aliados-conocidos"></label>
+      <label class="campo campo--ancho"><span>Nota <small>(opcional)</small></span><input name="nota" autocomplete="off"></label>
+      <label class="casilla campo--ancho"><input name="anulado" type="checkbox"> Anulado (tarjeta perdida o que ya no vale)</label>
+    </div>
+    <div class="hoja__acciones">
+      <button type="button" class="boton boton--secundario" data-cerrar-codigo>Cancelar</button>
+      <button type="submit" class="boton">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="aliados-conocidos"></datalist>
+
 <script src="catalogo.js?v=20261128c"></script>
 <script src="chat.js?v=20261128c"></script>
 <script>
@@ -335,7 +463,8 @@ let doc = null;
 let base = null;
 let pendientes = [];
 let modo = 'nube';
-let filtro = 'activos';
+let filtro = 'todos';     // la tabla muestra todos los pedidos (activos e históricos); los filtros la acotan
+let orden = null;         // { col, asc } al tocar un encabezado; null = activos primero (por entrega) y luego los históricos
 let vista = 'pedidos';   // 'pedidos' o 'pagos' (historial de pagos con el acumulado)
 let temporizador;
 
@@ -364,7 +493,11 @@ function importeDe(i) {
   return q * pr;
 }
 const importe = (i) => (i.importe != null ? num(i.importe) : importeDe(i));
-const total = (p) => (p.items || []).reduce((s, i) => s + importe(i), 0);
+const subtotal = (p) => (p.items || []).reduce((s, i) => s + importe(i), 0);
+// Descuento del código: el % sobre el subtotal, redondeado al peso. Al guardar se queda en `descuento.monto`
+// (como el importe de los productos); en la hoja, mientras se edita, se calcula al momento
+const montoDescuento = (p) => (!p.descuento ? 0 : p.descuento.monto != null ? num(p.descuento.monto) : Math.round((subtotal(p) * num(p.descuento.pct)) / 100));
+const total = (p) => subtotal(p) - montoDescuento(p);
 
 // ── Lotes de nombres (cada lote: título con la entrega o nota, figura por defecto y nombres) ──
 // En la hoja cada lote se edita como texto, un nombre por renglón; "Luis — Osito" cambia la figura de ese nombre
@@ -381,6 +514,8 @@ const atrasado = (p) => activo(p) && p.entrega && diasHasta(p.entrega) < 0;
 const porCobrar = (p) => p.estado !== 'cancelado' && resta(p) > 0;
 const piezas = (p) => (p.items || []).reduce((s, i) => s + num(i.cantidad), 0);
 const productosTexto = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}`).join(', ');
+// Con la personalización de cada producto entre paréntesis: "9× Clickers Hot Cocoa (5 rojas y 4 verdes, con bombones)"
+const productosDetalle = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}${i.detalle ? ` (${i.detalle})` : ''}`).join(', ');
 
 // "2281234567" → "522281234567" (wa.me pide la lada del país)
 function celularWa(texto) {
@@ -415,21 +550,94 @@ function contactoVisible(p) {
   return c;
 }
 
+// ── Códigos de descuento (doc.codigos, en el mismo documento que los pedidos) ──
+// Cada código: { codigo, folio, tipo, pct, minimo, vence, aliado, lote, entregadoA, nota, anulado, creado }.
+// Si está usado no se guarda en el código: se sabe porque un pedido vigente lo lleva en `descuento.codigo`.
+// Así no hay dos datos que puedan contradecirse, y si el pedido se cancela el código vuelve a quedar libre.
+const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // sin 0/O, 1/I/L, que se confunden al leer la tarjeta
+const LARGO_CODIGO = 6;                                 // 31^6 ≈ 887 millones de combinaciones
+const WHATSAPP_TALLER = '522281012396';
+const TIPOS_CODIGO = {
+  gracias: { nombre: 'Gracias', prefijo: 'GR', letra: 'G', pct: 10, minimo: 300, saludo: 'Hola Prismatix, quiero usar mi código' },
+  aliado: { nombre: 'Aliado', prefijo: 'AL', letra: 'A', pct: 15, minimo: 300, saludo: 'Hola Prismatix, vengo de un aliado: código' },
+  otro: { nombre: 'Otro', prefijo: 'PX', letra: 'P', pct: 10, minimo: 0, saludo: 'Hola Prismatix, quiero usar mi código' },
+};
+const tipoCodigo = (c) => TIPOS_CODIGO[c.tipo] || TIPOS_CODIGO.otro;
+const codigos = () => doc?.codigos || [];
+// "gr ab2cd3", "GRAB2CD3" o "gr-ab2cd3" → "GR-AB2CD3"
+const normalizarCodigo = (t) => {
+  const s = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length > 2 ? `${s.slice(0, 2)}-${s.slice(2)}` : s;
+};
+const buscarCodigo = (t) => codigos().find((c) => c.codigo === normalizarCodigo(t));
+const pedidoConCodigo = (codigo, salvo) => doc.pedidos.find((p) => p.id !== salvo && p.estado !== 'cancelado' && p.descuento?.codigo === codigo);
+function estadoCodigo(c) {
+  const p = pedidoConCodigo(c.codigo);
+  if (p) return { k: 'usado', nombre: 'Usado', p };
+  if (c.anulado) return { k: 'anulado', nombre: 'Anulado' };
+  if (c.vence && c.vence < hoyISO()) return { k: 'vencido', nombre: 'Vencido' };
+  return { k: 'disponible', nombre: 'Disponible' };
+}
+// Lo que abre el QR de la tarjeta: WhatsApp del taller con el código ya escrito
+const enlaceQr = (c) => `https://wa.me/${WHATSAPP_TALLER}?text=${encodeURIComponent(`${tipoCodigo(c).saludo} ${c.codigo}`)}`;
+function codigoAlAzar(prefijo, existentes) {
+  const r = new Uint32Array(LARGO_CODIGO);
+  let c;
+  do {
+    crypto.getRandomValues(r);
+    c = `${prefijo}-${[...r].map((x) => ALFABETO[x % ALFABETO.length]).join('')}`;
+  } while (existentes.has(c));
+  existentes.add(c);
+  return c;
+}
+// Para avisar si un código "de primera compra" es de alguien que ya compró: mismo nombre o mismo contacto
+const claveContacto = (p) => (viaDe(p) === 'celular' ? String(contactoDe(p)).replace(/\D/g, '').slice(-10) : String(contactoDe(p)).trim().toLowerCase());
+const mismoCliente = (a, b) => (!!a.cliente && !!b.cliente && a.cliente.trim().toLowerCase() === b.cliente.trim().toLowerCase())
+  || (viaDe(a) === viaDe(b) && claveContacto(a).length >= 5 && claveContacto(a) === claveContacto(b));
+
 // ── Acciones y guardado (mismo esquema que el inventario y las ideas) ──
+// Avisos de códigos que se quitaron al aplicar una acción (otro dispositivo usó el mismo código antes)
+const avisosCodigos = [];
 function aplicar(a, d) {
+  d.codigos = d.codigos || [];
   const i = d.pedidos.findIndex((x) => x.id === a.id);
   if (a.t === 'guardar') {
     if (i >= 0) Object.assign(d.pedidos[i], a.item);
     else d.pedidos.unshift({ ...a.item, folio: d.pedidos.reduce((m, p) => Math.max(m, p.folio || 0), 0) + 1 });
+    // Un código sirve una sola vez: si ya lo tiene otro pedido vigente, este se queda sin el descuento.
+    // Se revisa aquí (y no solo en la hoja) porque al volver a aplicar las acciones tras un 409 manda lo que guardó primero el otro dispositivo
+    const p = d.pedidos.find((x) => x.id === a.id);
+    const cod = p?.descuento?.codigo;
+    if (cod && p.estado !== 'cancelado' && d.pedidos.some((o) => o !== p && o.estado !== 'cancelado' && o.descuento?.codigo === cod)) {
+      delete p.descuento;
+      avisosCodigos.push(`El código ${cod} ya se había usado en otro pedido, así que se quitó del pedido #${p.folio}.`);
+    }
   } else if (a.t === 'borrar' && i >= 0) {
     d.pedidos.splice(i, 1);
+  } else if (a.t === 'codigos') {
+    // Lote nuevo de códigos: el folio (G-101, A-051…) se asigna aquí para que dos dispositivos no repitan folios
+    const ya = new Set(d.codigos.map((c) => c.codigo));
+    for (const { letra, ...c } of a.nuevos) {
+      if (ya.has(c.codigo)) continue;
+      ya.add(c.codigo);
+      const n = d.codigos.filter((x) => x.folio?.startsWith(letra + '-')).reduce((m, x) => Math.max(m, parseInt(x.folio.slice(letra.length + 1), 10) || 0), 0) + 1;
+      d.codigos.push({ ...c, folio: `${letra}-${String(n).padStart(3, '0')}` });
+    }
+  } else if (a.t === 'codigo') {
+    const c = d.codigos.find((x) => x.codigo === a.codigo);
+    if (c) Object.assign(c, a.cambios);
   }
+}
+// Es raro (dos dispositivos usando el mismo código a la vez), pero si pasa hay que decirlo claro
+function avisarCodigos() {
+  if (avisosCodigos.length) setTimeout(() => alert(avisosCodigos.splice(0).join('\n')), 50);
 }
 function hacer(accion) {
   aplicar(accion, doc);
   pendientes.push(accion);
   guardarLocal();
   pintar();
+  avisarCodigos();
   clearTimeout(temporizador);
   if (modo === 'nube') { mostrarEstado('Guardando…'); temporizador = setTimeout(guardar, 500); }
 }
@@ -458,6 +666,7 @@ async function guardar() {
       pendientes.forEach((a) => aplicar(a, doc));
       guardando = false;
       pintar();
+      avisarCodigos();
       return guardar();
     }
     if (!r.ok) throw new Error(r.status);
@@ -516,6 +725,7 @@ async function cargar() {
 
 // ── Pintar ──
 const FILTROS = {
+  todos: ['Todos', () => true],
   activos: ['Activos', activo],
   nuevo: ['Por empezar', (p) => p.estado === 'nuevo'],
   proceso: ['En proceso', (p) => p.estado === 'proceso'],
@@ -524,18 +734,82 @@ const FILTROS = {
   cobrar: ['Por cobrar', porCobrar],
   entregado: ['Entregados', (p) => p.estado === 'entregado'],
   cancelado: ['Cancelados', (p) => p.estado === 'cancelado'],
-  todos: ['Todos', () => true],
 };
 
-function entregaHtml(p) {
-  if (!p.entrega) return '';
-  const fecha = fechaCorta(p.entrega);
-  if (!activo(p)) return `<span class="pedido__entrega">Entrega: ${esc(fecha)}</span>`;
+// Columnas de la tabla. `v` es el valor para ordenar (sin `v` la columna no se ordena)
+const ORDEN_ESTADOS = ['nuevo', 'proceso', 'listo', 'entregado', 'cancelado'];
+const COLUMNAS = [
+  { k: 'cliente', t: 'Cliente', v: (p) => (p.cliente || '').toLowerCase(), clase: 'col-cliente' },
+  { k: 'estado', t: 'Estado', v: (p) => ORDEN_ESTADOS.indexOf(p.estado), clase: 'col-estado' },
+  { k: 'productos', t: 'Productos', clase: 'col-productos' },
+  { k: 'fecha', t: 'Pedido', v: (p) => `${p.fecha || ''}${String(p.folio || 0).padStart(6, '0')}` },
+  { k: 'entrega', t: 'Entrega', v: (p) => p.entregadoEl || p.entrega || '' },
+  { k: 'total', t: 'Total', v: total, clase: 'num' },
+  { k: 'pagado', t: 'Pagado', v: pagado, clase: 'num' },
+  { k: 'resta', t: 'Resta', v: (p) => (p.estado === 'cancelado' ? -Infinity : resta(p)), clase: 'num' },
+];
+
+// Celda de entrega: la fecha y, si el pedido sigue activo, cuánto falta (o cuánto lleva de atraso)
+function entregaCelda(p) {
+  if (p.estado === 'entregado' && p.entregadoEl) return `<span class="fecha-celda">${esc(fechaCorta(p.entregadoEl))}<small>Entregado</small></span>`;
+  if (!p.entrega) return '<span class="celda-ok">—</span>';
+  const fecha = esc(fechaCorta(p.entrega));
+  if (!activo(p)) return `<span class="fecha-celda">${fecha}</span>`;
   const d = diasHasta(p.entrega);
-  if (d < 0) return `<span class="pedido__entrega pedido__entrega--tarde">Atrasado ${-d === 1 ? '1 día' : `${-d} días`} · era el ${esc(fecha)}</span>`;
-  if (d === 0) return `<span class="pedido__entrega pedido__entrega--pronto">Se entrega hoy</span>`;
-  if (d === 1) return `<span class="pedido__entrega pedido__entrega--pronto">Se entrega mañana · ${esc(fecha)}</span>`;
-  return `<span class="pedido__entrega${d <= 3 ? ' pedido__entrega--pronto' : ''}">Entrega: ${esc(fecha)} · en ${d} días</span>`;
+  if (d < 0) return `<span class="fecha-celda fecha-celda--tarde">${fecha}<small>Atrasado ${-d === 1 ? '1 día' : `${-d} días`}</small></span>`;
+  if (d === 0) return `<span class="fecha-celda fecha-celda--pronto">${fecha}<small>Hoy</small></span>`;
+  if (d === 1) return `<span class="fecha-celda fecha-celda--pronto">${fecha}<small>Mañana</small></span>`;
+  return `<span class="fecha-celda${d <= 3 ? ' fecha-celda--pronto' : ''}">${fecha}<small>En ${d} días</small></span>`;
+}
+
+// Orden de siempre: los activos primero, por fecha de entrega (los que no tienen fecha al final), y luego los históricos, del más nuevo al más viejo
+function ordenPrioridad(a, b) {
+  if (activo(a) !== activo(b)) return activo(a) ? -1 : 1;
+  if (activo(a)) {
+    if (a.entrega && b.entrega && a.entrega !== b.entrega) return a.entrega < b.entrega ? -1 : 1;
+    if (!!a.entrega !== !!b.entrega) return a.entrega ? -1 : 1;
+  }
+  return (b.folio || 0) - (a.folio || 0);
+}
+
+function tablaHtml(lista) {
+  const cab = COLUMNAS.map((c) => {
+    const activa = orden?.col === c.k;
+    const sort = activa ? ` aria-sort="${orden.asc ? 'ascending' : 'descending'}"` : '';
+    const flecha = activa ? (orden.asc ? '↑' : '↓') : '';
+    return `<th scope="col" class="${c.clase || ''}"${sort}>${c.v ? `<button type="button" data-ordenar="${c.k}">${esc(c.t)}<span aria-hidden="true">${flecha}</span></button>` : esc(c.t)}</th>`;
+  }).join('');
+  const filas = lista.map((p) => {
+    const t = total(p), pg = pagado(p), r = resta(p), cancelado = p.estado === 'cancelado';
+    const lotes = lotesPedido(p) ? ` · ${nombresPedido(p)} nombres en ${lotesPedido(p)} ${lotesPedido(p) === 1 ? 'lote' : 'lotes'}` : '';
+    const opciones = Object.entries(ESTADOS).map(([k, n]) => `<option value="${k}"${k === p.estado ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    return `<tr class="${activo(p) ? '' : 'fila--apagada'}" data-fila="${esc(p.id)}">
+      <td class="col-cliente"><button type="button" class="fila-cliente" data-abrir="${esc(p.id)}"><small>#${p.folio}</small>${esc(p.cliente || 'Sin nombre')}</button></td>
+      <td class="col-estado"><select class="estado-select estado-select--${esc(p.estado)}" data-estado-de="${esc(p.id)}" aria-label="Estado del pedido #${p.folio}">${opciones}</select></td>
+      <td class="col-productos">${(p.items || []).length ? `<ul class="items-celda">${p.items.map((i) => `<li>${num(i.cantidad) || 1}× ${esc(i.producto)}${i.detalle ? `<small title="${esc(i.detalle)}">${esc(i.detalle)}</small>` : ''}</li>`).join('')}</ul>` : 'Sin productos'}${lotes ? `<small>${esc(lotes.replace(/^ · /, ''))}</small>` : ''}</td>
+      <td class="fecha-celda">${p.fecha ? esc(fechaCorta(p.fecha)) : '—'}</td>
+      <td>${entregaCelda(p)}</td>
+      <td class="num">${cancelado ? '—' : dinero(t)}${p.descuento ? `<span class="celda-descuento" title="Código ${esc(p.descuento.codigo)}">−${num(p.descuento.pct)} % · ${esc(p.descuento.codigo)}</span>` : ''}</td>
+      <td class="num">${cancelado && !pg ? '—' : dinero(pg)}</td>
+      <td class="num">${cancelado ? '<span class="celda-ok">Cancelado</span>' : r > 0 ? `<span class="celda-resta">${dinero(r)}</span>` : r < 0 ? `<span class="celda-ok">A favor ${dinero(-r)}</span>` : '<span class="celda-ok">Pagado ✓</span>'}</td>
+    </tr>`;
+  }).join('');
+  // Totales de lo que se ve (sin los cancelados)
+  const vivos = lista.filter((p) => p.estado !== 'cancelado');
+  const sum = (f) => vivos.reduce((s, p) => s + f(p), 0);
+  const restaTotal = vivos.reduce((s, p) => s + Math.max(0, resta(p)), 0);
+  return `<div class="tabla-caja"><table class="tabla">
+    <thead><tr>${cab}</tr></thead>
+    <tbody>${filas}</tbody>
+    <tfoot><tr>
+      <td class="col-cliente">${lista.length} ${lista.length === 1 ? 'pedido' : 'pedidos'}</td>
+      <td colspan="4"></td>
+      <td class="num">${dinero(sum(total))}</td>
+      <td class="num">${dinero(sum(pagado))}</td>
+      <td class="num">${dinero(restaTotal)}</td>
+    </tr></tfoot>
+  </table></div>
+  <p class="tabla-ayuda">Desliza la tabla de lado para ver fechas, estado y pagos.</p>`;
 }
 
 function pintar() {
@@ -557,54 +831,57 @@ function pintar() {
     .join('');
 
   document.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === vista)));
-  $('#filtros').hidden = vista === 'pagos';
-  $('#buscar').placeholder = vista === 'pagos' ? 'Buscar cliente, folio o forma de pago' : 'Buscar cliente, producto o folio';
+  document.querySelectorAll('[data-solo-vista]').forEach((el) => (el.hidden = !el.dataset.soloVista.split(' ').includes(vista)));
+  $('#resumen').hidden = vista !== 'pedidos';
+  $('h1').textContent = { pedidos: 'Mis pedidos', pagos: 'Lo cobrado', codigos: 'Códigos de descuento' }[vista];
+  $('#filtros').hidden = vista !== 'pedidos';
+  $('#buscar').placeholder = { pagos: 'Buscar cliente, folio o forma de pago', codigos: 'Buscar código, folio, cliente, aliado o lote' }[vista] || 'Buscar cliente, producto o folio';
   if (vista === 'pagos') { pintarPagosHistorial(); return; }
+  if (vista === 'codigos') { pintarCodigos(); return; }
 
   const q = $('#buscar').value.trim().toLowerCase().replace(/^#/, '');
   const qNum = q.replace(/\D/g, '');
   const coincide = (p) => !q
     || String(p.folio) === q
-    || [p.cliente, productosTexto(p), p.nota].join(' ').toLowerCase().includes(q)
+    || [p.cliente, productosDetalle(p), p.nota, p.descuento?.codigo].join(' ').toLowerCase().includes(q)
     || (viaDe(p) !== 'celular' && contactoDe(p).toLowerCase().includes(q))
     || (viaDe(p) === 'celular' && qNum.length >= 3 && contactoDe(p).replace(/\D/g, '').includes(qNum));
   // Con búsqueda se busca en todos los pedidos, no solo en el filtro elegido
   const lista = ps.filter((p) => (q || FILTROS[filtro][1](p)) && coincide(p));
-  const porFecha = activo;
-  lista.sort((a, b) => {
-    if (porFecha(a) && porFecha(b) && !['todos', 'entregado', 'cancelado'].includes(filtro)) {
-      if (a.entrega && b.entrega && a.entrega !== b.entrega) return a.entrega < b.entrega ? -1 : 1;
-      if (!!a.entrega !== !!b.entrega) return a.entrega ? -1 : 1;
-    }
-    return (b.folio || 0) - (a.folio || 0);
-  });
+  const col = orden && COLUMNAS.find((c) => c.k === orden.col);
+  lista.sort(col ? (a, b) => {
+    const x = col.v(a), y = col.v(b);
+    return (x < y ? -1 : x > y ? 1 : ordenPrioridad(a, b)) * (orden.asc || x === y ? 1 : -1);
+  } : ordenPrioridad);
 
   const contenido = $('#contenido');
   if (!lista.length) {
     contenido.innerHTML = `<p class="vacio">${!ps.length ? 'Registra tu primer pedido con el botón de abajo.' : q ? 'Ningún pedido coincide con la búsqueda.' : 'No hay pedidos en esta vista.'}</p>`;
     return;
   }
-  contenido.innerHTML = `<ul class="pedidos">${lista.map((p) => {
-    const t = total(p);
-    const pg = pagado(p);
-    const r = resta(p);
-    const avance = t > 0 ? Math.min(100, Math.round((pg / t) * 100)) : 0;
-    return `<li><button type="button" class="pedido${activo(p) ? '' : ' pedido--apagado'}" data-abrir="${esc(p.id)}">
-      <span class="pedido__cabeza">
-        <span class="pedido__cliente"><span class="pedido__folio">#${p.folio}</span> ${esc(p.cliente || 'Sin nombre')}</span>
-        <span class="etiqueta-estado etiqueta-estado--${esc(p.estado)}">${esc(ESTADOS[p.estado] || p.estado)}</span>
-      </span>
-      <span class="pedido__productos">${esc(productosTexto(p) || 'Sin productos')}${lotesPedido(p) ? ` · ${nombresPedido(p)} nombres en ${lotesPedido(p)} ${lotesPedido(p) === 1 ? 'lote' : 'lotes'}` : ''}</span>
-      ${entregaHtml(p)}
-      ${p.estado === 'cancelado' ? '' : `<span class="dinero">
-        <span>Total <b>${dinero(t)}</b></span>
-        <span>Pagado <b>${dinero(pg)}</b></span>
-        ${r > 0 ? `<span class="resta">Resta ${dinero(r)}</span>` : t > 0 ? `<span class="liquidado">${r < 0 ? `Saldo a favor ${dinero(-r)}` : 'Pagado ✓'}</span>` : ''}
-      </span>
-      ${t > 0 ? `<span class="avance" aria-hidden="true"><span style="width:${avance}%"></span></span>` : ''}`}
-    </button></li>`;
-  }).join('')}</ul>`;
+  // Conserva el desplazamiento lateral de la tabla al volver a pintarla (cambiar un estado, guardar)
+  const x = contenido.querySelector('.tabla-caja')?.scrollLeft || 0;
+  contenido.innerHTML = tablaHtml(lista);
+  contenido.querySelector('.tabla-caja').scrollLeft = x;
 }
+
+// Cambiar el estado desde la tabla, sin abrir el pedido
+$('#contenido').addEventListener('change', (e) => {
+  const id = e.target.dataset.estadoDe;
+  const p = id && doc.pedidos.find((x) => x.id === id);
+  if (!p) return;
+  const item = { estado: e.target.value, modificado: new Date().toISOString() };
+  if (item.estado === 'entregado') item.entregadoEl = p.entregadoEl || hoyISO();
+  hacer({ t: 'guardar', id, item });
+});
+// Tocar cualquier parte de la fila abre el pedido (menos el selector de estado)
+$('#contenido').addEventListener('click', (e) => {
+  if (e.target.closest('select, button')) return;
+  const cod = e.target.closest('[data-codigo-fila]')?.dataset.codigoFila;
+  if (cod) { abrirCodigo(cod); return; }
+  const id = e.target.closest('[data-fila]')?.dataset.fila;
+  if (id) abrirHoja(doc.pedidos.find((p) => p.id === id));
+});
 
 // ── Historial de pagos: todos los pagos de todos los pedidos, con el acumulado ──
 // Cuentan también los de pedidos cancelados (es dinero que entró); se marcan para distinguirlos.
@@ -698,6 +975,169 @@ function exportarPagos() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// ── Vista Códigos: todos los códigos de descuento, cuáles se usaron y en qué pedido ──
+let filtroCodigos = 'todos';
+const FILTROS_CODIGOS = {
+  todos: ['Todos', () => true],
+  disponible: ['Disponibles', (c) => estadoCodigo(c).k === 'disponible'],
+  usado: ['Usados', (c) => estadoCodigo(c).k === 'usado'],
+  gracias: ['Gracias', (c) => c.tipo === 'gracias'],
+  aliado: ['Aliado', (c) => c.tipo === 'aliado'],
+  otro: ['Otros', (c) => c.tipo === 'otro'],
+  vencido: ['Vencidos', (c) => estadoCodigo(c).k === 'vencido'],
+  anulado: ['Anulados', (c) => estadoCodigo(c).k === 'anulado'],
+};
+function codigosVisibles() {
+  const q = $('#buscar').value.trim().toLowerCase();
+  return codigos()
+    .filter((c) => FILTROS_CODIGOS[filtroCodigos][1](c))
+    .filter((c) => {
+      if (!q) return true;
+      const p = pedidoConCodigo(c.codigo);
+      return [c.codigo, c.codigo.replace('-', ''), c.folio, c.aliado, c.lote, c.entregadoA, c.nota, p?.cliente, p ? `#${p.folio}` : ''].join(' ').toLowerCase().includes(q);
+    })
+    .sort((a, b) => (a.folio < b.folio ? -1 : a.folio > b.folio ? 1 : 0));
+}
+function pintarCodigos() {
+  const todos = codigos();
+  const usados = todos.filter((c) => estadoCodigo(c).k === 'usado');
+  const disponibles = todos.filter((c) => estadoCodigo(c).k === 'disponible').length;
+  const conCodigo = doc.pedidos.filter((p) => p.descuento && p.estado !== 'cancelado');
+  const dado = conCodigo.reduce((s, p) => s + montoDescuento(p), 0);
+  const vendido = conCodigo.reduce((s, p) => s + total(p), 0);
+  const contenido = $('#contenido');
+  const filtros = Object.entries(FILTROS_CODIGOS)
+    .filter(([k, [, f]]) => k === 'todos' || k === filtroCodigos || todos.some(f))
+    .map(([k, [nombre, f]]) => `<button type="button" class="filtro" data-filtro-codigo="${k}" aria-pressed="${filtroCodigos === k}">${nombre} <small>${todos.filter(f).length}</small></button>`).join('');
+  const lista = codigosVisibles();
+  contenido.innerHTML = `
+    <ul class="cobros" aria-label="Resumen de los códigos">
+      <li class="cobros__total"><strong>${disponibles}</strong><span>${disponibles === 1 ? 'código disponible' : 'códigos disponibles'} de ${todos.length}</span></li>
+      <li><strong>${usados.length}</strong><span>${usados.length === 1 ? 'usado' : 'usados'}</span></li>
+      <li><strong>${dinero(dado)}</strong><span>descontado</span></li>
+      <li><strong>${dinero(vendido)}</strong><span>vendido con código</span></li>
+    </ul>
+    <div class="codigos-cabeza">
+      ${lista.length ? `<button type="button" class="boton-texto" id="exportar-codigos">Descargar ${lista.length === todos.length ? 'todos' : `estos ${lista.length}`} para Excel (.csv)</button>` : ''}
+    </div>
+    <div class="filtros" role="group" aria-label="Filtrar códigos" style="margin-top:12px">${filtros}</div>
+    ${!todos.length ? '<p class="vacio">Todavía no hay códigos. Genera el primer lote con el botón de arriba.</p>'
+    : !lista.length ? '<p class="vacio">Ningún código coincide.</p>'
+    : `<div class="tabla-caja"><table class="tabla tabla--codigos">
+      <thead><tr><th scope="col" class="col-cliente">Código</th><th scope="col">Estado</th><th scope="col">Descuento</th><th scope="col">Se le dio a / aliado</th><th scope="col">Vence</th><th scope="col">Lote</th></tr></thead>
+      <tbody>${lista.map((c) => {
+        const e = estadoCodigo(c);
+        const quien = [c.entregadoA, c.aliado && `Aliado: ${c.aliado}`].filter(Boolean).join(' · ');
+        return `<tr data-codigo-fila="${esc(c.codigo)}" class="${e.k === 'vencido' || e.k === 'anulado' ? 'fila--apagada' : ''}">
+          <td class="col-cliente"><button type="button" class="fila-cliente" data-editar-codigo="${esc(c.codigo)}"><small>Folio ${esc(c.folio)}</small><span class="codigo-texto">${esc(c.codigo)}</span></button></td>
+          <td><span class="pastilla pastilla--${e.k}">${e.nombre}</span>${e.p ? ` <button type="button" class="enlace-pedido" data-abrir="${esc(e.p.id)}">#${e.p.folio} ${esc(e.p.cliente)}</button>` : ''}</td>
+          <td style="white-space:nowrap">${esc(tipoCodigo(c).nombre)} · ${num(c.pct)} %${num(c.minimo) ? `<span class="celda-ok" style="display:block;font-size:0.78rem">Mínimo ${dinero(num(c.minimo))}</span>` : ''}</td>
+          <td>${quien ? esc(quien) : '<span class="celda-ok">—</span>'}</td>
+          <td class="fecha-celda">${c.vence ? esc(fechaCorta(c.vence)) : '—'}</td>
+          <td class="celda-ok">${esc(c.lote || '')}</td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    <p class="tabla-ayuda">Desliza la tabla de lado para ver el resto. Toca un código para anotar a quién se le dio o anularlo.</p>`}`;
+}
+
+function exportarCodigos() {
+  const filas = [['CÓDIGO', 'FOLIO', 'TIPO', 'DESCUENTO %', 'COMPRA MÍNIMA', 'VÁLIDO HASTA', 'ALIADO', 'LOTE', 'ESTADO', 'PEDIDO', 'CLIENTE', 'DESCUENTO DADO', 'SE LE DIO A', 'NOTA', 'ENLACE DEL QR']];
+  codigosVisibles().forEach((c) => {
+    const e = estadoCodigo(c);
+    filas.push([c.codigo, c.folio, tipoCodigo(c).nombre, num(c.pct), num(c.minimo), c.vence, c.aliado, c.lote, e.nombre, e.p ? e.p.folio : '', e.p?.cliente || '', e.p ? montoDescuento(e.p) : '', c.entregadoA, c.nota, enlaceQr(c)]);
+  });
+  const csv = filas.map((r) => r.map((x) => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `codigos-${hoyISO()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Generar un lote
+const generarHoja = $('#generar-hoja');
+const generarForm = $('#generar-form');
+let tipoGenerar = 'gracias';
+function pintarTiposGenerar() {
+  $('#gen-tipos').innerHTML = Object.entries(TIPOS_CODIGO)
+    .map(([k, t]) => `<button type="button" class="chip" data-gen-tipo="${k}" aria-pressed="${tipoGenerar === k}">${t.nombre} <small style="margin-left:6px;opacity:.75">${t.prefijo}-</small></button>`).join('');
+}
+function elegirTipoGenerar(k) {
+  tipoGenerar = k;
+  const t = TIPOS_CODIGO[k];
+  // Mismo descuento, mínimo y vigencia que el último lote de ese tipo, si ya hay
+  const ultimo = codigos().filter((c) => c.tipo === k).at(-1);
+  generarForm.elements.pct.value = ultimo?.pct ?? t.pct;
+  generarForm.elements.minimo.value = ultimo?.minimo ?? t.minimo;
+  generarForm.elements.vence.value = ultimo?.vence || '';
+  pintarTiposGenerar();
+}
+function abrirGenerar() {
+  generarForm.reset();
+  $('#generar-aviso').hidden = true;
+  elegirTipoGenerar(filtroCodigos in TIPOS_CODIGO ? filtroCodigos : 'gracias');
+  generarHoja.showModal();
+}
+$('#gen-tipos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gen-tipo]');
+  if (b) elegirTipoGenerar(b.dataset.genTipo);
+});
+generarHoja.querySelectorAll('[data-cerrar-generar]').forEach((b) => b.addEventListener('click', () => generarHoja.close()));
+generarHoja.addEventListener('click', (e) => { if (e.target === generarHoja) generarHoja.close(); });
+generarForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = generarForm.elements;
+  const aviso = (t) => { $('#generar-aviso').hidden = false; $('#generar-aviso').textContent = t; };
+  const cantidad = Math.round(num(f.cantidad.value));
+  const pct = num(f.pct.value);
+  if (cantidad < 1 || cantidad > 500) return aviso('La cantidad va de 1 a 500 códigos.');
+  if (pct <= 0 || pct > 100) return aviso('El descuento va de 1 a 100 %.');
+  if (f.vence.value && f.vence.value < hoyISO()) return aviso('La fecha de vigencia ya pasó.');
+  const t = TIPOS_CODIGO[tipoGenerar];
+  const ahora = new Date().toISOString();
+  const lote = f.lote.value.trim() || `${t.nombre} · ${fechaCorta(hoyISO())}`;
+  const existentes = new Set(codigos().map((c) => c.codigo));
+  const nuevos = Array.from({ length: cantidad }, () => ({
+    codigo: codigoAlAzar(t.prefijo, existentes), letra: t.letra, tipo: tipoGenerar, pct, minimo: num(f.minimo.value),
+    vence: f.vence.value || '', aliado: f.aliado.value.trim(), lote, creado: ahora,
+  }));
+  hacer({ t: 'codigos', nuevos });
+  generarHoja.close();
+  // Muestra el lote recién hecho, listo para descargar su CSV
+  filtroCodigos = 'todos';
+  $('#buscar').value = lote;
+  pintar();
+  mostrarEstado(`Se generaron ${cantidad} ${cantidad === 1 ? 'código' : 'códigos'} (${lote}). Descarga el CSV para hacer las tarjetas.`);
+});
+
+// Editar un código
+const codigoHoja = $('#codigo-hoja');
+const codigoForm = $('#codigo-form');
+let codigoEditando = null;
+function abrirCodigo(codigo) {
+  const c = codigos().find((x) => x.codigo === codigo);
+  if (!c) return;
+  codigoEditando = c.codigo;
+  const e = estadoCodigo(c);
+  $('#codigo-titulo').textContent = c.codigo;
+  $('#codigo-resumen').innerHTML = `Folio ${esc(c.folio)} · ${esc(tipoCodigo(c).nombre)} · ${num(c.pct)} % de descuento${num(c.minimo) ? ` con compra mínima de ${dinero(num(c.minimo))}` : ''}${c.vence ? ` · válido hasta el ${esc(fechaCorta(c.vence))}` : ''}.<br><b>${e.nombre}</b>${e.p ? ` en el pedido #${e.p.folio} de ${esc(e.p.cliente)} (−${dinero(montoDescuento(e.p))})` : ''}.`;
+  codigoForm.elements.entregadoA.value = c.entregadoA || '';
+  codigoForm.elements.aliado.value = c.aliado || '';
+  codigoForm.elements.nota.value = c.nota || '';
+  codigoForm.elements.anulado.checked = !!c.anulado;
+  $('#aliados-conocidos').innerHTML = [...new Set(codigos().map((x) => x.aliado).filter(Boolean))].map((a) => `<option value="${esc(a)}"></option>`).join('');
+  codigoHoja.showModal();
+}
+codigoHoja.querySelectorAll('[data-cerrar-codigo]').forEach((b) => b.addEventListener('click', () => codigoHoja.close()));
+codigoHoja.addEventListener('click', (e) => { if (e.target === codigoHoja) codigoHoja.close(); });
+codigoForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = codigoForm.elements;
+  hacer({ t: 'codigo', codigo: codigoEditando, cambios: { entregadoA: f.entregadoA.value.trim(), aliado: f.aliado.value.trim(), nota: f.nota.value.trim(), anulado: f.anulado.checked } });
+  codigoHoja.close();
+});
+
 // ── Hoja del pedido ──
 const hoja = $('#hoja');
 const form = $('#formulario');
@@ -727,7 +1167,8 @@ function abrirHoja(pedido, previo = null) {
   form.elements.entrega.value = datos?.entrega || '';
   form.elements.nota.value = datos?.nota || '';
   borrador = datos
-    ? { estado: datos.estado || 'nuevo', via: pedido ? viaDe(pedido) : 'celular', items: copia(datos.items || []), pagos: copia(datos.pagos || []) }
+    ? { estado: datos.estado || 'nuevo', via: pedido ? viaDe(pedido) : 'celular', items: copia(datos.items || []), pagos: copia(datos.pagos || []),
+      descuento: datos.descuento ? { codigo: datos.descuento.codigo, pct: num(datos.descuento.pct) } : null }
     : { estado: 'nuevo', via: 'celular', items: [{ id: nuevoId('i'), producto: '', cantidad: 1, precio: '' }], pagos: [] };
   // En la hoja el importe se recalcula y los lotes se editan como texto
   borrador.items.forEach((i) => { delete i.importe; (i.lotes || []).forEach((l) => { if (l.texto == null) l.texto = textoLote(l); }); });
@@ -735,6 +1176,8 @@ function abrirHoja(pedido, previo = null) {
   $('#revision').hidden = !avisos.length;
   $('#revision').innerHTML = avisos.length ? `<li class="revision__titulo">Revisa antes de guardar</li>${avisos.map((a) => `<li>${esc(a)}</li>`).join('')}` : '';
   $('#productos-conocidos').innerHTML = [...conocidos().values()].map((c) => `<option value="${esc(c.producto)}"></option>`).join('');
+  $('#codigo-entrada').value = '';
+  mensajeCodigo = null;
   pintarEstados();
   pintarVia();
   pintarItems();
@@ -757,6 +1200,12 @@ function pintarVia() {
   input.inputMode = v.teclado;
   input.placeholder = v.ejemplo;
 }
+// Ejemplo en el campo de personalización: colores, sabores, diseño… según el producto
+function ejemploDetalle(i) {
+  if (llevaLotes(i)) return 'Ej. Colores de la base y del nombre (los nombres van abajo)';
+  if (prodDe(i.producto)?.per) return 'Ej. Nombres, colores y tipografía';
+  return 'Ej. 5 rojas y 4 verdes, con bombones';
+}
 function pintarItems() {
   $('#items').innerHTML = borrador.items.map((i, n) => `
     <div class="renglon" data-item="${esc(i.id)}">
@@ -767,6 +1216,9 @@ function pintarItems() {
         <input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}"${piezasLotes(i) ? ' readonly' : ''}></label>
       <label class="campo"><span>Precio c/u</span>
         <input data-campo="precio" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.precio)}" placeholder="$"></label>
+      <label class="campo campo--ancho"><span>Personalización <small>(opcional · sale en el mensaje al cliente)</small></span>
+        <textarea data-campo="detalle" rows="2" placeholder="${esc(ejemploDetalle(i))}">${esc(i.detalle || '')}</textarea>
+        ${prodDe(i.producto)?.nota ? `<small>${esc(prodDe(i.producto).nota)}</small>` : ''}</label>
       <p class="renglon__subtotal" data-subtotal></p>
     </div>${lotesHtml(i)}`).join('');
   pintarTotales();
@@ -837,7 +1289,71 @@ function pintarPagos() {
     </div>`).join('');
   pintarTotales();
 }
+// ── Código de descuento en la hoja ──
+// Revisa si el código se puede usar en este pedido. Devuelve { c } o { error }, y avisos que no lo impiden
+function validarCodigo(texto) {
+  const codigo = normalizarCodigo(texto);
+  if (!codigo) return { error: 'Escribe el código de la tarjeta.' };
+  const c = buscarCodigo(codigo);
+  if (!c) return { error: `No existe el código ${codigo}. Revisa que esté bien escrito (los códigos no llevan 0, O, 1, I ni L).` };
+  if (c.anulado) return { error: `El código ${c.codigo} está anulado${c.nota ? ` (${c.nota})` : ''}.` };
+  const otro = pedidoConCodigo(c.codigo, editando?.id);
+  if (otro) return { error: `El código ${c.codigo} ya se usó en el pedido #${otro.folio} de ${otro.cliente}.` };
+  const fecha = form.elements.fecha.value || hoyISO();
+  if (c.vence && fecha > c.vence) return { error: `El código ${c.codigo} venció el ${fechaCorta(c.vence)}.` };
+  const sub = subtotal(borrador);
+  if (num(c.minimo) && sub < num(c.minimo)) return { error: `La compra mínima del código es ${dinero(num(c.minimo))} y el pedido va en ${dinero(sub)}: faltan ${dinero(num(c.minimo) - sub)}.` };
+  const avisos = [];
+  if (c.tipo === 'aliado') {
+    const yo = { cliente: form.elements.cliente.value, via: borrador.via, contacto: form.elements.contacto.value };
+    const antes = doc.pedidos.filter((p) => p.id !== editando?.id && p.estado !== 'cancelado' && mismoCliente(p, yo));
+    if (antes.length) avisos.push(`Este código es para la primera compra y ${yo.cliente.trim() || 'este cliente'} ya tiene ${antes.length === 1 ? 'el pedido' : 'los pedidos'} ${antes.map((p) => `#${p.folio}`).join(', ')}.`);
+  }
+  return { c, avisos };
+}
+let mensajeCodigo = null;   // { texto, error } bajo el campo del código
+function pintarCodigoHoja() {
+  const d = borrador.descuento;
+  $('#codigo-fila').hidden = !!d;
+  $('#codigo-aplicado').hidden = !d;
+  if (d) {
+    const c = buscarCodigo(d.codigo);
+    $('#codigo-aplicado').innerHTML = `<span><b class="codigo-texto">${esc(d.codigo)}</b> · ${num(d.pct)} % · −${dinero(montoDescuento(borrador))}
+      <small>${c ? `${esc(tipoCodigo(c).nombre)} · folio ${esc(c.folio)}${c.aliado ? ` · ${esc(c.aliado)}` : ''}` : 'Código que ya no está en la lista'}</small></span>
+      <button type="button" id="codigo-quitar">Quitar</button>`;
+    // Si después de aplicarlo el pedido baja de la compra mínima, se avisa (y no deja guardar)
+    const min = num(c?.minimo);
+    if (min && subtotal(borrador) < min) mensajeCodigo = { texto: `Con estos productos el pedido (${dinero(subtotal(borrador))}) ya no llega a la compra mínima del código (${dinero(min)}).`, error: true };
+    else if (mensajeCodigo?.error) mensajeCodigo = null;
+  }
+  const aviso = $('#codigo-aviso');
+  aviso.hidden = !mensajeCodigo;
+  aviso.textContent = mensajeCodigo?.texto || '';
+  aviso.className = 'codigo-aviso' + (mensajeCodigo?.error ? ' codigo-aviso--error' : '');
+}
+function aplicarCodigo() {
+  const r = validarCodigo($('#codigo-entrada').value);
+  if (r.error) { mensajeCodigo = { texto: r.error, error: true }; pintarCodigoHoja(); return; }
+  borrador.descuento = { codigo: r.c.codigo, pct: num(r.c.pct) };
+  mensajeCodigo = r.avisos.length ? { texto: r.avisos.join(' ') } : null;
+  $('#codigo-entrada').value = '';
+  pintarTotales();
+}
+$('#codigo-aplicar').addEventListener('click', aplicarCodigo);
+$('#codigo-entrada').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCodigo(); } });
+$('#codigo-aplicado').addEventListener('click', (e) => {
+  if (!e.target.closest('#codigo-quitar')) return;
+  borrador.descuento = null;
+  mensajeCodigo = null;
+  pintarTotales();
+  $('#codigo-entrada').focus();
+});
+
 function pintarTotales() {
+  const desc = montoDescuento(borrador);
+  $('#t-descuento').hidden = !desc;
+  $('#t-descuento').innerHTML = desc ? `Subtotal ${dinero(subtotal(borrador))} · Código ${esc(borrador.descuento.codigo)} (${num(borrador.descuento.pct)} %) <b>−${dinero(desc)}</b>` : '';
+  pintarCodigoHoja();
   const t = total(borrador);
   const pg = pagado(borrador);
   const r = resta(borrador);
@@ -865,11 +1381,17 @@ function mensajeCliente() {
   const pg = pagado(borrador);
   const r = resta(borrador);
   const lineas = [`¡Hola${nombre ? ' ' + nombre : ''}! Te escribimos de Prismatix sobre tu pedido${editando ? ` #${editando.folio}` : ''}:`];
-  items.forEach((i) => lineas.push(`• ${num(i.cantidad) || 1}× ${i.producto.trim()}`));
+  items.forEach((i) => {
+    const det = String(i.detalle || '').trim().replace(/\s*\n\s*/g, ' · ');
+    lineas.push(`• ${num(i.cantidad) || 1}× ${i.producto.trim()}`);
+    if (det) lineas.push(`   ${det}`);
+  });
   if (borrador.estado === 'listo') lineas.push('', '¡Ya está listo para entregarse! ✨');
   else if (form.elements.entrega.value && activo(borrador)) lineas.push('', `Entrega: ${fechaCorta(form.elements.entrega.value)}`);
   if (t > 0) {
-    lineas.push('', `Total: ${dinero(t)}`);
+    lineas.push('');
+    if (borrador.descuento) lineas.push(`Subtotal: ${dinero(subtotal(borrador))}`, `Descuento (${borrador.descuento.codigo}, ${num(borrador.descuento.pct)} %): −${dinero(montoDescuento(borrador))}`);
+    lineas.push(`Total: ${dinero(t)}`);
     if (pg > 0) lineas.push(`${borrador.pagos.length === 1 ? 'Anticipo' : 'Pagado'}: ${dinero(pg)}`);
     lineas.push(r > 0 ? `Resta: ${dinero(r)}` : '¡Pagado por completo, gracias!');
   }
@@ -1024,6 +1546,7 @@ form.addEventListener('submit', (e) => {
       const it = { id: i.id, producto: i.producto.trim(), precio: num(i.precio),
         cantidad: lotes.length ? lotes.reduce((s, l) => s + l.nombres.length, 0) : Math.max(1, Math.round(num(i.cantidad)) || 1) };
       if (lotes.length) it.lotes = lotes;
+      if (String(i.detalle || '').trim()) it.detalle = String(i.detalle).trim();
       const imp = importeDe(it);
       if (imp !== it.cantidad * it.precio) it.importe = imp;
       return it;
@@ -1038,6 +1561,19 @@ form.addEventListener('submit', (e) => {
   const valor = form.elements.contacto.value.trim();
   if (valor && borrador.via === 'correo' && !correoValido(valor)) { avisar('Revisa el correo: no parece válido.'); form.elements.contacto.focus(); return; }
   if (valor && borrador.via === 'instagram' && !usuarioIg(valor)) { avisar('Revisa el usuario de Instagram: solo letras, números, puntos y guiones bajos.'); form.elements.contacto.focus(); return; }
+  let descuento;
+  if (borrador.descuento) {
+    const c = buscarCodigo(borrador.descuento.codigo);
+    const otro = pedidoConCodigo(borrador.descuento.codigo, editando?.id);
+    const sub = items.reduce((s, i) => s + importe(i), 0);
+    if (otro && borrador.estado !== 'cancelado') { avisar(`El código ${borrador.descuento.codigo} ya se usó en el pedido #${otro.folio} de ${otro.cliente}. Quítalo para guardar.`); return; }
+    if (c && num(c.minimo) && sub < num(c.minimo)) { avisar(`El pedido no llega a la compra mínima del código (${dinero(num(c.minimo))}). Quita el código o agrega productos.`); return; }
+    descuento = { codigo: borrador.descuento.codigo, pct: num(borrador.descuento.pct), monto: Math.round((sub * num(borrador.descuento.pct)) / 100) };
+  } else if ($('#codigo-entrada').value.trim()) {
+    avisar('Escribiste un código pero no lo aplicaste: toca "Aplicar" o borra el código.');
+    $('#codigo-entrada').focus();
+    return;
+  }
   const item = {
     id: editando?.id || nuevoId(),
     cliente,
@@ -1046,6 +1582,7 @@ form.addEventListener('submit', (e) => {
       : borrador.via === 'instagram' ? usuarioIg(form.elements.contacto.value)
       : form.elements.contacto.value.trim(),
     items,
+    descuento,
     pagos,
     estado: borrador.estado,
     fecha: form.elements.fecha.value || hoyISO(),
@@ -1071,7 +1608,7 @@ $('#borrar').addEventListener('click', () => {
 const importarHoja = $('#importar-hoja');
 async function textoDeArchivo(archivo) {
   if (/\.zip$/i.test(archivo.name) || /zip/.test(archivo.type)) {
-    const { unzipSync, strFromU8 } = await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js');
+    const { unzipSync, strFromU8 } = await import('./vendor/fflate.module.js');
     const zip = unzipSync(new Uint8Array(await archivo.arrayBuffer()), { filter: (f) => /\.txt$/i.test(f.name) });
     const nombre = Object.keys(zip).sort((a, b) => /chat/i.test(b) - /chat/i.test(a))[0];
     if (!nombre) throw new Error('El .zip no trae el texto del chat (.txt).');
@@ -1129,10 +1666,10 @@ $('#importar-form').addEventListener('submit', async (e) => {
 
 // ── Exportar a CSV (lo abre Excel) ──
 function exportar() {
-  const filas = [['FOLIO', 'FECHA', 'CLIENTE', 'CONTACTO POR', 'CONTACTO', 'PRODUCTOS', 'PIEZAS', 'TOTAL', 'PAGADO', 'RESTA', 'ESTADO', 'ENTREGA', 'NOTA']];
+  const filas = [['FOLIO', 'FECHA', 'CLIENTE', 'CONTACTO POR', 'CONTACTO', 'PRODUCTOS', 'PIEZAS', 'SUBTOTAL', 'CÓDIGO', 'DESCUENTO', 'TOTAL', 'PAGADO', 'RESTA', 'ESTADO', 'ENTREGA', 'NOTA']];
   [...doc.pedidos]
     .sort((a, b) => (a.folio || 0) - (b.folio || 0))
-    .forEach((p) => filas.push([p.folio, p.fecha, p.cliente, contactoDe(p) ? VIAS[viaDe(p)].nombre : '', contactoVisible(p), productosTexto(p), piezas(p), total(p), pagado(p), resta(p), ESTADOS[p.estado] || p.estado, p.entrega, p.nota]));
+    .forEach((p) => filas.push([p.folio, p.fecha, p.cliente, contactoDe(p) ? VIAS[viaDe(p)].nombre : '', contactoVisible(p), productosDetalle(p), piezas(p), subtotal(p), p.descuento?.codigo || '', montoDescuento(p), total(p), pagado(p), resta(p), ESTADOS[p.estado] || p.estado, p.entrega, p.nota]));
   const csv = filas.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -1149,13 +1686,38 @@ $('#buscar').addEventListener('input', pintar);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el || hoja.contains(el)) return;
-  if (el.dataset.vista) { vista = el.dataset.vista; $('#buscar').value = ''; pintar(); }
-  else if (el.dataset.filtro) { vista = 'pedidos'; filtro = el.dataset.filtro; $('#buscar').value = ''; pintar(); }
+  if (el.dataset.vista) { cambiarVista(el.dataset.vista); }
+  else if (el.dataset.filtro) { if (vista !== 'pedidos') cambiarVista('pedidos'); filtro = el.dataset.filtro; $('#buscar').value = ''; pintar(); }
+  else if (el.dataset.ordenar) {
+    // Primer toque: de menor a mayor; segundo: de mayor a menor; tercero: el orden de siempre
+    const k = el.dataset.ordenar;
+    orden = orden?.col !== k ? { col: k, asc: !['total', 'pagado', 'resta', 'fecha', 'entrega'].includes(k) }
+      : orden.asc === !['total', 'pagado', 'resta', 'fecha', 'entrega'].includes(k) ? { col: k, asc: !orden.asc } : null;
+    pintar();
+    document.querySelector(`[data-ordenar="${k}"]`)?.focus();
+  }
   else if (el.dataset.abrir) abrirHoja(doc.pedidos.find((p) => p.id === el.dataset.abrir));
+  else if (el.dataset.filtroCodigo) { filtroCodigos = el.dataset.filtroCodigo; pintar(); }
+  else if (el.dataset.editarCodigo) abrirCodigo(el.dataset.editarCodigo);
+  else if (el.id === 'generar-codigos') abrirGenerar();
+  else if (el.id === 'exportar-codigos') exportarCodigos();
 });
 
 // Para pruebas automáticas
 window.pedidos = { importarChat, abrirHoja, get borrador() { return borrador; }, todosLosPagos, get doc() { return doc; }, get pendientes() { return pendientes; }, get modo() { return modo; }, total, pagado, resta, celularWa, usuarioIg };
+
+// La vista va en la URL (#pagos, #codigos), para que recargar o volver con Atrás no regrese siempre a Pedidos
+const VISTAS = ['pedidos', 'pagos', 'codigos'];
+function cambiarVista(v, historial = true) {
+  if (!VISTAS.includes(v)) v = 'pedidos';
+  if (v === vista && historial) return;
+  vista = v;
+  $('#buscar').value = '';
+  if (historial) history.pushState(null, '', v === 'pedidos' ? location.pathname + location.search : '#' + v);
+  pintar();
+}
+window.addEventListener('popstate', () => cambiarVista(location.hash.slice(1), false));
+vista = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'pedidos';
 
 cargar();
 </script>
