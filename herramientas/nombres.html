@@ -213,7 +213,7 @@ const datosCargados = new Map();
 function datos(id) {
   if (!datosCargados.has(id)) {
     const f = porId(id);
-    datosCargados.set(id, fetch('figuras/' + id + '.bin.gz')
+    datosCargados.set(id, fetch('figuras/' + id + '.bin.gz?v=20261130')   // cambiar la fecha al regenerar las figuras
       .then((r) => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })
       .then((b) => leerFigura(f, b)));
   }
