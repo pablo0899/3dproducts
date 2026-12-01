@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="taller.css?v=20261129">
+<link rel="stylesheet" href="taller.css?v=20261201">
 <style>
   /* ── Resumen en la cabecera ── */
   .resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
@@ -303,6 +303,7 @@
       <a href="inventario.html">Filamentos</a>
       <a href="ideas.html">Ideas</a>
       <a href="pedidos.html" aria-current="page">Pedidos</a>
+      <a href="agenda.html">Agenda</a>
       <a href="cotizador.html">Cotizar</a>
       <a href="nombres.html">Nombres</a>
     </nav>
@@ -506,6 +507,7 @@
 
 <script src="catalogo.js?v=20261128c"></script>
 <script src="chat.js?v=20261128c"></script>
+<script src="pedidos-comun.js?v=20261201"></script>
 <script>
 'use strict';
 // Seguimiento de pedidos: cliente, contacto (celular, Instagram o correo), productos con cantidad y precio, pagos (el primero es el
@@ -538,21 +540,10 @@ let orden = null;         // { col, asc } al tocar un encabezado; null = activos
 let vista = 'pedidos';   // 'pedidos' o 'pagos' (historial de pagos con el acumulado)
 let temporizador;
 
-const copia = (o) => JSON.parse(JSON.stringify(o));
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const nuevoId = (p = 'p') => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return Number.isFinite(n) ? n : 0; };
 const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const dinero = (n) => moneda.format(Math.round(n * 100) / 100);
 
-// ── Fechas (siempre "AAAA-MM-DD" en hora local) ──
-function hoyISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-const aFecha = (iso) => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
-const diasHasta = (iso) => Math.round((aFecha(iso) - aFecha(hoyISO())) / 86400000);
-const fechaCorta = (iso) => aFecha(iso).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+// Fechas, días hábiles, plazo y piezas hechas: en pedidos-comun.js (los comparte la pestaña Agenda)
 
 // ── Cuentas de un pedido ──
 // Importe de un producto: si se cobra a precio de catálogo y tiene paquetes (6 por $299, 12 por $549…), el
@@ -579,25 +570,10 @@ const nombresPedido = (p) => (p.items || []).reduce((s, i) => s + (i.lotes || []
 const lotesPedido = (p) => (p.items || []).reduce((s, i) => s + (i.lotes || []).length, 0);
 const pagado = (p) => (p.pagos || []).reduce((s, x) => s + num(x.monto), 0);
 const resta = (p) => Math.round((total(p) - pagado(p)) * 100) / 100;
-const activo = (p) => p.estado !== 'entregado' && p.estado !== 'cancelado';
 const atrasado = (p) => activo(p) && p.entrega && diasHasta(p.entrega) < 0;
 const porCobrar = (p) => p.estado !== 'cancelado' && resta(p) > 0;
 const piezas = (p) => (p.items || []).reduce((s, i) => s + num(i.cantidad), 0);
-// Piezas ya hechas de cada producto (0 … cantidad), para saber qué falta por hacer
-const cantidadDe = (i) => Math.max(1, Math.round(num(i.cantidad)) || 1);
-const hechasDe = (i) => Math.min(cantidadDe(i), Math.max(0, Math.round(num(i.hechas)) || 0));
-// Un renglón con precio negativo ("Descuento (se cerró en $2,200)") es un ajuste, no una pieza que hacer
-const seHace = (i) => num(i.precio) >= 0;
-const faltanDe = (i) => (seHace(i) ? cantidadDe(i) - hechasDe(i) : 0);
-const faltan = (p) => (p.items || []).reduce((s, i) => s + faltanDe(i), 0);
 const porHacer = (p) => activo(p) && faltan(p) > 0;
-// El estado sigue a lo hecho: la primera pieza pasa "Por empezar" a "En proceso", con todo hecho queda "Listo",
-// y si se desmarca algo de un pedido listo regresa a "En proceso". Entregado y cancelado no se tocan
-function estadoPorHechas(p) {
-  if (!['nuevo', 'proceso', 'listo'].includes(p.estado)) return p.estado;
-  if (!faltan(p)) return 'listo';
-  return (p.items || []).some((x) => seHace(x) && hechasDe(x) > 0) || p.estado === 'listo' ? 'proceso' : p.estado;
-}
 const productosTexto = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}`).join(', ');
 // Con la personalización de cada producto entre paréntesis: "9× Clickers Hot Cocoa (5 rojas y 4 verdes, con bombones)"
 const productosDetalle = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}${i.detalle ? ` (${i.detalle})` : ''}`).join(', ');
@@ -1040,41 +1016,7 @@ const nombreMes = (aaaamm) => {
 };
 
 // ── Prioridad: el plazo de entrega corre desde el anticipo. Meta: 3 días hábiles; límite: 5 ──
-// Días hábiles: de lunes a viernes, sin los días de descanso obligatorio de la Ley Federal del Trabajo (art. 74)
-const PLAZO_META = 3, PLAZO_LIMITE = 5;
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const fechaMini = (iso) => { const d = aFecha(iso); return `${d.getDate()} ${MESES[d.getMonth()]}`; };
-const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function lunesN(anio, mes, n) {   // el n-ésimo lunes del mes (mes 0-11)
-  const d = new Date(anio, mes, 1);
-  d.setDate(1 + ((8 - d.getDay()) % 7) + (n - 1) * 7);
-  return isoDe(d);
-}
-const feriados = new Map();
-function esFeriado(iso) {
-  const anio = Number(iso.slice(0, 4));
-  if (!feriados.has(anio)) {
-    const f = new Set([`${anio}-01-01`, `${anio}-05-01`, `${anio}-09-16`, `${anio}-12-25`, lunesN(anio, 1, 1), lunesN(anio, 2, 3), lunesN(anio, 10, 3)]);
-    if ((anio - 2024) % 6 === 0) f.add(`${anio}-10-01`);   // cambio de Poder Ejecutivo federal
-    feriados.set(anio, f);
-  }
-  return feriados.get(anio).has(iso);
-}
-const esHabil = (iso) => { const d = aFecha(iso).getDay(); return d !== 0 && d !== 6 && !esFeriado(iso); };
-const diaSiguiente = (iso) => { const d = aFecha(iso); d.setDate(d.getDate() + 1); return isoDe(d); };
-// El día del anticipo no cuenta: el plazo empieza el siguiente día hábil
-function sumarHabiles(iso, n) {
-  let d = iso;
-  while (n > 0) { d = diaSiguiente(d); if (esHabil(d)) n--; }
-  return d;
-}
-// Días hábiles después de `desde` y hasta `hasta` (incluido)
-function habilesEntre(desde, hasta) {
-  let n = 0;
-  for (let d = diaSiguiente(desde); d <= hasta; d = diaSiguiente(d)) if (esHabil(d)) n++;
-  return n;
-}
-const fechaAnticipo = (p) => (p.pagos || []).filter((x) => num(x.monto) > 0 && x.fecha).map((x) => x.fecha).sort()[0] || '';
+// Días hábiles, PLAZO_META / PLAZO_LIMITE y fechaAnticipo: en pedidos-comun.js
 const diasTxt = (n) => `${n} ${n === 1 ? 'día hábil' : 'días hábiles'}`;
 const faltanTxt = (n) => `${n === 1 ? 'Falta' : 'Faltan'} ${diasTxt(n)}`;
 // Horas que le quedan a hoy (para el reloj del día en que vence)

@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3A243B">
+<title>Agenda · Prismatix</title>
+<link rel="icon" href="https://prismatix.mx/marca/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="taller.css?v=20261201">
+<style>
+  /* ── Resumen en la cabecera ── */
+  .resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; }
+  .resumen li { padding: 12px; border-radius: 12px; background: rgb(253 251 247 / 0.07); }
+  .resumen strong { display: block; font-family: var(--display); font-size: 1.35rem; font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .resumen span { color: rgb(253 251 247 / 0.75); font-size: 0.8rem; }
+
+  h2 { margin: 28px 0 10px; font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1.15; }
+  h2 small { font-family: var(--fuente); font-size: 0.85rem; color: var(--suave); }
+  .ayuda { margin: -4px 0 12px; color: var(--suave); font-size: 0.9rem; }
+  .vistas { width: 100%; }
+  .vistas button { flex: 1; }
+  @media (min-width: 640px) { .vistas { width: auto; justify-self: start; } .vistas button { flex: none; } }
+
+  /* ── Avisos: lo que no llega a tiempo ── */
+  .avisos { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .aviso { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 12px 14px; border-radius: 12px; font-size: 0.92rem; }
+  .aviso::before { content: '!'; grid-row: span 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 700; color: var(--marfil); }
+  .aviso b { font-weight: 600; }
+  .aviso small { grid-column: 2; color: var(--suave); font-size: 0.85rem; }
+  .aviso--rojo { background: rgb(216 58 107 / 0.12); }
+  .aviso--rojo::before { background: var(--berry-texto); }
+  .aviso--naranja { background: rgb(224 122 95 / 0.16); }
+  .aviso--naranja::before { background: var(--terracota-texto); }
+  .aviso--ok { background: rgb(46 139 87 / 0.1); }
+  .aviso--ok::before { content: '✓'; background: #1F7A52; }
+
+  /* ── Ahora: una tarjeta por impresora ── */
+  .impresoras { display: grid; gap: 12px; }
+  @media (min-width: 640px) { .impresoras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .imp { display: grid; gap: 10px; padding: 16px; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); border-top: 4px solid rgb(58 36 59 / 0.15); }
+  .imp--imprimiendo { border-top-color: #2E8B57; }
+  .imp--revisar { border-top-color: var(--terracota-texto); }
+  .imp--libre { border-top-color: var(--berry-texto); }
+  .imp__cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .imp__nombre { font-weight: 600; }
+  .imp__estado { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--suave); }
+  .imp__estado::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .imp--imprimiendo .imp__estado { color: #1F7A52; }
+  .imp--revisar .imp__estado { color: var(--terracota-texto); }
+  .imp--libre .imp__estado { color: var(--berry-texto); }
+  .imp__que { margin: 0; font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
+  .imp__quien { margin: 0; color: var(--suave); font-size: 0.9rem; }
+  .imp__cuando { margin: 0; font-size: 0.95rem; }
+  .imp__cuando b { font-variant-numeric: tabular-nums; }
+  .progreso { height: 8px; border-radius: 4px; background: rgb(58 36 59 / 0.08); overflow: hidden; }
+  .progreso span { display: block; height: 100%; border-radius: 4px; background: #2E8B57; }
+  .imp--revisar .progreso span { background: var(--terracota-texto); }
+  .imp__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .imp__acciones .boton { flex: 1 1 140px; min-height: 46px; padding: 0 18px; font-size: 0.95rem; }
+  .imp__sigue { margin: 0; padding-top: 10px; border-top: 1px solid var(--borde); color: var(--suave); font-size: 0.88rem; }
+  .imp__sigue b { color: var(--ciruela); font-weight: 600; }
+  .noche { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(58 36 59 / 0.08); color: var(--ciruela-2); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+
+  /* ── Productos sin tiempo de impresión ── */
+  .tiempos-faltan { display: grid; gap: 10px; }
+  .tiempo { display: grid; gap: 10px; padding: 14px 16px; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); }
+  .tiempo--falta { box-shadow: var(--sombra), inset 4px 0 0 var(--terracota-texto); }
+  .tiempo__nombre { margin: 0; font-weight: 600; }
+  .tiempo__nombre small { display: block; color: var(--suave); font-weight: 400; font-size: 0.82rem; }
+  .tiempo__campos { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; align-items: end; }
+  .tiempo__campos label { display: grid; gap: 2px; font-size: 0.78rem; font-weight: 600; color: var(--suave); }
+  .tiempo__campos input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 10px; background: var(--blanco); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .tiempo__resumen { margin: 0; color: var(--suave); font-size: 0.85rem; }
+  .tiempo__resumen b { color: var(--ciruela); }
+  .lista-tiempos { display: grid; gap: 10px; }
+  @media (min-width: 768px) {
+    .lista-tiempos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  /* ── Diagrama (desde 768 px): un carril por impresora ── */
+  .gantt-caja { display: none; }
+  @media (min-width: 768px) {
+    .gantt-caja { display: block; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); overflow-x: auto; overscroll-behavior-x: contain; }
+  }
+  .gantt { position: relative; display: grid; grid-template-columns: 120px 1fr; min-width: max-content; }
+  .gantt__nombres { position: sticky; left: 0; z-index: 3; background: var(--blanco); border-right: 1px solid var(--borde); }
+  .gantt__nombres div { display: flex; align-items: center; height: 60px; padding: 0 14px; font-weight: 600; font-size: 0.9rem; }
+  .gantt__nombres .gantt__esq { height: 44px; }
+  .gantt__nombres .gantt__esq--marcas { height: 30px; color: var(--suave); font-size: 0.75rem; font-weight: 500; }
+  .gantt__area { position: relative; }
+  .gantt__dias { position: relative; height: 44px; border-bottom: 1px solid var(--borde); }
+  .gantt__dia { position: absolute; top: 6px; padding-left: 6px; border-left: 1px solid rgb(58 36 59 / 0.25); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .gantt__hora { position: absolute; bottom: 4px; translate: -50% 0; color: var(--suave); font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+  .gantt__carril { position: relative; height: 60px; border-bottom: 1px solid var(--borde); }
+  .gantt__marcas { position: relative; height: 30px; }
+  .gantt__noche { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgb(58 36 59 / 0.045) 0 6px, rgb(58 36 59 / 0.075) 6px 12px); pointer-events: none; }
+  .gantt__ahora { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--berry-texto); z-index: 2; pointer-events: none; }
+  .gantt__ahora::before { content: 'Ahora'; position: absolute; bottom: 8px; left: 4px; color: var(--berry-texto); font-size: 0.7rem; font-weight: 700; }
+  .bloque {
+    position: absolute; top: 8px; bottom: 8px; display: flex; flex-direction: column; justify-content: center; min-width: 6px;
+    padding: 0 8px; overflow: hidden; border: 0; border-radius: 8px; text-align: left; cursor: pointer;
+    font-size: 0.75rem; line-height: 1.25; white-space: nowrap; color: var(--ciruela);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6);
+  }
+  .bloque b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .bloque span { overflow: hidden; text-overflow: ellipsis; opacity: 0.8; }
+  .bloque--ok { background: #CDEBD8; }
+  .bloque--meta { background: #F8D3C4; }
+  .bloque--tarde { background: #F6C4D3; }
+  .bloque--sin { background: #E9E2EA; }
+  .bloque--ahora { background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 8px, transparent 8px 16px); }
+  .marca-limite { position: absolute; top: 0; bottom: 0; translate: -50% 0; display: flex; flex-direction: column; align-items: center; color: var(--suave); font-size: 0.7rem; font-weight: 600; }
+  .marca-limite::before { content: ''; width: 2px; height: 10px; background: currentColor; }
+  .marca-limite--tarde { color: var(--berry-texto); }
+  .solo-ancho { display: none !important; }
+  @media (min-width: 768px) { .solo-ancho { display: flex !important; } }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 20px; padding: 0; list-style: none; color: var(--suave); font-size: 0.8rem; }
+  .leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+  .leyenda i { width: 14px; height: 14px; border-radius: 4px; }
+
+  /* ── Agenda por día (todas las pantallas) ── */
+  .dia { margin: 0 0 18px; }
+  .dia h3 { margin: 0 0 8px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--suave); }
+  .placas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .placa {
+    width: 100%; display: grid; grid-template-columns: 74px 1fr; gap: 2px 12px; padding: 12px 14px;
+    border: 0; border-radius: 12px; background: var(--blanco); box-shadow: var(--sombra); text-align: left; cursor: pointer;
+    border-left: 4px solid #E9E2EA;
+  }
+  .placa--ok { border-left-color: #2E8B57; }
+  .placa--meta { border-left-color: #E07A5F; }
+  .placa--tarde { border-left-color: var(--berry-texto); }
+  .placa--ahora { background: linear-gradient(90deg, rgb(46 139 87 / 0.07), var(--blanco) 60%); }
+  .placa__hora { grid-row: span 2; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+  .placa__hora small { display: block; color: var(--suave); font-weight: 500; font-size: 0.8rem; }
+  .placa__que { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; line-height: 1.3; }
+  .placa__imp { padding: 1px 7px; border-radius: 6px; background: var(--ciruela); color: var(--marfil); font-size: 0.72rem; font-weight: 600; }
+  .placa__quien { color: var(--suave); font-size: 0.85rem; }
+
+  /* ── Tiempos y horario ── */
+  .ajustes { display: grid; gap: 14px; padding: 16px; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); }
+  .ajustes .campos { grid-template-columns: 1fr 1fr; }
+  .fila-imp { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .fila-imp input { min-height: 46px; padding: 8px 12px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 10px; font-size: 16px; }
+  .chico { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: rgb(58 36 59 / 0.07); font-weight: 600; cursor: pointer; }
+  details.catalogo summary small { margin-left: 8px; color: var(--suave); font-weight: 500; }
+  details.catalogo > div { padding: 0 12px 14px; }
+  details.catalogo .tiempo { box-shadow: none; border: 1px solid var(--borde); }
+
+  /* Hoja de una placa */
+  .hoja__datos { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 0.92rem; }
+  .hoja__datos dt { color: var(--suave); }
+  .hoja__datos dd { margin: 0; font-weight: 500; }
+  .hoja__botones { display: grid; gap: 8px; }
+  .hoja fieldset { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--borde); border-radius: 12px; }
+  .hoja legend { padding: 0 6px; font-weight: 600; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header class="cabecera">
+  <div class="contenedor">
+    <div class="barra">
+      <span class="marca"><img src="https://prismatix.mx/marca/isotipo-96.webp" alt="" width="30" height="30">Prismatix · Taller</span>
+      <div class="barra__acciones">
+        <a class="enlace-claro" href="/salir" data-solo-nube>Salir</a>
+      </div>
+    </div>
+    <nav class="pestanas" aria-label="Secciones del taller">
+      <a href="inventario.html">Filamentos</a>
+      <a href="ideas.html">Ideas</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="agenda.html" aria-current="page">Agenda</a>
+      <a href="cotizador.html">Cotizar</a>
+      <a href="nombres.html">Nombres</a>
+    </nav>
+    <h1 id="titulo">Qué imprimir</h1>
+    <p class="estado" role="status" aria-live="polite" id="estado">Cargando…</p>
+    <ul class="resumen" id="resumen" aria-label="Resumen de las impresoras"></ul>
+  </div>
+</header>
+
+<main class="contenedor">
+  <div class="herramientas">
+    <div class="segmentos vistas" role="group" aria-label="Ver">
+      <button type="button" data-vista="agenda" aria-pressed="true">Agenda</button>
+      <button type="button" data-vista="tiempos" aria-pressed="false">Tiempos y horario</button>
+    </div>
+  </div>
+  <div id="contenido"></div>
+</main>
+
+<dialog id="hoja" aria-labelledby="hoja-titulo">
+  <form class="hoja" method="dialog" id="hoja-form">
+    <div class="hoja__asa"></div>
+    <div class="hoja__cabeza">
+      <h2 id="hoja-titulo"></h2>
+      <button type="submit" class="cerrar" value="cerrar" aria-label="Cerrar">×</button>
+    </div>
+    <div id="hoja-cuerpo" class="hoja" style="padding:0"></div>
+  </form>
+</dialog>
+
+<script src="catalogo.js?v=20261128c"></script>
+<script src="pedidos-comun.js?v=20261201"></script>
+<script>
+'use strict';
+// Agenda de impresión: qué poner en cada impresora y cuándo, para entregar los pedidos en tiempo.
+// Los datos viven en el mismo documento que los pedidos (/api/pedidos), en `doc.agenda`:
+//   impresoras  [{ id, nombre, placa }]: placa = lo que se está imprimiendo { pedido, item, producto, piezas, min, inicio }
+//   horario     { desde, hasta }: cuándo estás para quitar y poner placas (las impresoras sí trabajan de noche)
+//   tiempos     { <producto>: { porPlaca, min } }: cuántas piezas caben en una placa y cuánto tarda
+//   ajustes     { <pedido>/<item>: { porPlaca, min } }: lo mismo, solo para ese producto de ese pedido
+// "Terminó" suma las piezas a `items[].hechas` del pedido en la misma acción, así que el estado del pedido lo sigue
+// igual que al marcarlas en la pestaña Pedidos. Se sincroniza como las demás pestañas: acciones chicas, 409 → reaplicar.
+
+const LOCAL = 'prismatix-agenda-v1';
+const PRODUCTOS = (window.CATALOGO_PRISMATIX || []).flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.grupo })));
+const $ = (s) => document.querySelector(s);
+const HORA_MS = 3600000, MIN_MS = 60000;
+
+let doc = null, base = null, pendientes = [], modo = 'nube', temporizador;
+let vista = location.hash === '#tiempos' ? 'tiempos' : 'agenda';
+let plan = null;   // lo último que se calculó (para abrir la hoja de una placa)
+
+// ── Datos de la agenda ──
+const clave = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+function agendaDe(d) {
+  const a = (d.agenda = d.agenda || {});
+  if (!Array.isArray(a.impresoras) || !a.impresoras.length) a.impresoras = [{ id: 'i1', nombre: 'Impresora 1', placa: null }, { id: 'i2', nombre: 'Impresora 2', placa: null }];
+  a.horario = a.horario || { desde: '08:00', hasta: '23:00' };
+  a.tiempos = a.tiempos || {};
+  a.ajustes = a.ajustes || {};
+  return a;
+}
+const tiempoValido = (t) => t && num(t.porPlaca) >= 1 && num(t.min) >= 1;
+function tiempoDe(p, i) {
+  const a = agendaDe(doc);
+  const propio = a.ajustes[`${p.id}/${i.id}`];
+  if (tiempoValido(propio)) return { ...propio, origen: 'pedido' };
+  const t = a.tiempos[clave(i.producto)];
+  return tiempoValido(t) ? { ...t, origen: 'producto' } : null;
+}
+
+function aplicar(a, d) {
+  const ag = agendaDe(d);
+  const imp = ag.impresoras.find((x) => x.id === a.imp);
+  if (a.t === 'empezar' && imp && !imp.placa) {
+    const p = d.pedidos.find((x) => x.id === a.placa.pedido);
+    if (p && (p.items || []).some((x) => x.id === a.placa.item)) {
+      imp.placa = { ...a.placa };
+      if (p.estado === 'nuevo') { p.estado = 'proceso'; p.modificado = new Date().toISOString(); }   // ya se empezó a hacer
+    }
+  } else if (a.t === 'terminar' && imp?.placa) {
+    // Las piezas de la placa pasan a hechas en el pedido; el estado del pedido las sigue (estadoPorHechas)
+    const p = d.pedidos.find((x) => x.id === imp.placa.pedido);
+    const it = p && (p.items || []).find((x) => x.id === imp.placa.item);
+    if (it) {
+      it.hechas = Math.min(cantidadDe(it), hechasDe(it) + Math.max(0, Math.round(num(imp.placa.piezas))));
+      p.estado = estadoPorHechas(p);
+      p.modificado = new Date().toISOString();
+    }
+    imp.placa = null;
+  } else if (a.t === 'liberar' && imp) {
+    imp.placa = null;   // falló o se quitó: las piezas regresan a la fila
+  } else if (a.t === 'tiempo') {
+    if (tiempoValido(a.valor)) ag.tiempos[a.clave] = { porPlaca: Math.round(num(a.valor.porPlaca)), min: Math.round(num(a.valor.min)) };
+    else delete ag.tiempos[a.clave];
+  } else if (a.t === 'ajuste') {
+    if (tiempoValido(a.valor)) ag.ajustes[a.clave] = { porPlaca: Math.round(num(a.valor.porPlaca)), min: Math.round(num(a.valor.min)) };
+    else delete ag.ajustes[a.clave];
+  } else if (a.t === 'taller') {
+    // Impresoras (se conserva lo que cada una está imprimiendo) y horario
+    const antes = new Map(ag.impresoras.map((x) => [x.id, x]));
+    ag.impresoras = a.impresoras.map((x) => ({ id: x.id, nombre: x.nombre, placa: antes.get(x.id)?.placa || null }));
+    ag.horario = { ...a.horario };
+  }
+}
+function hacer(accion) {
+  aplicar(accion, doc);
+  pendientes.push(accion);
+  guardarLocal();
+  pintar();
+  clearTimeout(temporizador);
+  if (modo === 'nube') { mostrarEstado('Guardando…'); temporizador = setTimeout(guardar, 500); }
+}
+function guardarLocal() {
+  try { localStorage.setItem(LOCAL, JSON.stringify({ doc, base, pendientes: modo === 'nube' ? pendientes : [] })); } catch {}
+}
+function leerLocal() {
+  try { return JSON.parse(localStorage.getItem(LOCAL)); } catch { return null; }
+}
+let guardando = false;
+async function guardar() {
+  if (modo !== 'nube' || guardando || !pendientes.length) return;
+  guardando = true;
+  const enviadas = pendientes.length;
+  try {
+    const r = await fetch('/api/pedidos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base, datos: doc }) });
+    if (r.status === 401) { location.href = '/entrar'; return; }
+    if (r.status === 409) {
+      doc = await r.json();
+      base = doc.actualizado;
+      pendientes.forEach((a) => aplicar(a, doc));
+      guardando = false;
+      pintar();
+      return guardar();
+    }
+    if (!r.ok) throw new Error(r.status);
+    const { actualizado } = await r.json();
+    base = doc.actualizado = actualizado;
+    pendientes = pendientes.slice(enviadas);
+    guardarLocal();
+    mostrarEstado(pendientes.length ? 'Guardando…' : 'Guardado.');
+    guardando = false;
+    if (pendientes.length) guardar();
+  } catch {
+    guardando = false;
+    guardarLocal();
+    mostrarEstado('Sin conexión: tus cambios están en este dispositivo y se guardarán al volver.', true);
+    clearTimeout(temporizador);
+    temporizador = setTimeout(guardar, 15000);
+  }
+}
+window.addEventListener('online', guardar);
+function mostrarEstado(texto, aviso = false) {
+  const e = $('#estado');
+  e.textContent = texto;
+  e.classList.toggle('estado--aviso', aviso);
+}
+
+async function cargar() {
+  const local = leerLocal();
+  const vacio = { version: 1, actualizado: null, pedidos: [] };
+  try {
+    if (location.protocol === 'file:') throw new Error('disco');
+    const r = await fetch('/api/pedidos', { cache: 'no-store' });
+    if (r.status === 401) { location.href = '/entrar'; return; }
+    if (!r.ok) throw new Error(r.status);
+    const datos = await r.json();
+    doc = datos.vacio ? copia(vacio) : datos;
+    base = datos.vacio ? null : datos.actualizado;
+    pendientes = local?.pendientes || [];
+    pendientes.forEach((a) => aplicar(a, doc));
+    mostrarEstado('Al día.');
+    if (pendientes.length) guardar();
+  } catch {
+    modo = 'local';
+    doc = local?.doc || copia(vacio);
+    document.querySelectorAll('[data-solo-nube]').forEach((el) => (el.hidden = true));
+    mostrarEstado('Modo sin conexión: se guarda solo en este navegador.', true);
+  }
+  agendaDe(doc);
+  guardarLocal();
+  pintar();
+}
+// Al volver a la pestaña (por ejemplo, del celular junto a la impresora) se trae lo que otro dispositivo cambió
+async function refrescar() {
+  if (modo !== 'nube' || guardando || pendientes.length || hoja.open || escribiendo()) return;
+  try {
+    const r = await fetch('/api/pedidos', { cache: 'no-store' });
+    if (!r.ok) return;
+    const datos = await r.json();
+    if (datos.vacio || datos.actualizado === base || pendientes.length) return;
+    doc = datos; base = datos.actualizado;
+    agendaDe(doc);
+    guardarLocal();
+    pintar();
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
+// Cada minuto: se trae lo de otros dispositivos y se repinta (avance, "pon ahora"), salvo mientras escribes en un campo
+const escribiendo = () => !!document.activeElement?.closest('#contenido input, #contenido select');
+setInterval(() => { if (!document.hidden) { refrescar(); if (!hoja.open && !escribiendo()) pintar(); } }, 60000);
+
+// ── Horas ──
+const minutosDe = (hhmm) => { const [h, m] = String(hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+function enDia(ms, minutos) { const d = new Date(ms); d.setHours(0, minutos, 0, 0); return d.getTime(); }
+// El siguiente momento (desde `ms`) en que estás en el taller para poner una placa
+function presente(ms) {
+  const { desde, hasta } = agendaDe(doc).horario;
+  const d = minutosDe(desde), h = minutosDe(hasta);
+  const ini = enDia(ms, d), fin = enDia(ms, h);
+  if (ms < ini) return ini;
+  if (ms < fin) return ms;
+  return enDia(ms + 86400000, d);
+}
+const finJornada = (ms) => enDia(ms, minutosDe(agendaDe(doc).horario.hasta));
+// Una fecha "AAAA-MM-DD" como momento: el final de tu horario de ese día
+const finDelDia = (iso) => { const d = aFecha(iso); d.setHours(0, minutosDe(agendaDe(doc).horario.hasta), 0, 0); return d.getTime(); };
+const hora = (ms) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+function diaTxt(ms) {
+  const iso = isoDe(new Date(ms)), hoy = hoyISO();
+  if (iso === hoy) return 'hoy';
+  if (iso === diaSiguiente(hoy)) return 'mañana';
+  return fechaCorta(iso);
+}
+const cuando = (ms) => `${diaTxt(ms)} ${hora(ms)}`;
+function duracion(min) {
+  min = Math.max(0, Math.round(min));
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}
+
+// ── El plan: qué placa va en qué impresora y a qué hora ──
+// 1) Cada producto que falta se parte en placas (piezas por placa; la última, con lo que sobre y su parte del tiempo).
+// 2) Se ordenan por la fecha que hay que cumplir: la meta del plazo (3 días hábiles desde el anticipo) o la fecha
+//    que pidió el cliente si es antes. Lo que vence primero, primero: es la forma de tener menos pedidos tarde.
+// 3) Se reparten: cada placa va a la impresora que primero quede libre *y en tu horario* (alguien tiene que poner la placa).
+// 4) De noche: si la placa que sigue acabaría a medianoche y la impresora se quedaría parada hasta la mañana, se busca
+//    entre las siguientes una que aproveche mejor la noche. Se calcula con y sin esa regla y se queda el plan con
+//    menos pedidos tarde.
+function fechasDe(p) {
+  const anticipo = fechaAnticipo(p);
+  const meta = anticipo ? sumarHabiles(anticipo, PLAZO_META) : '';
+  const limite = anticipo ? sumarHabiles(anticipo, PLAZO_LIMITE) : '';
+  const entregaAntes = p.entrega && (!limite || p.entrega < limite) ? p.entrega : '';
+  const objetivo = [meta, entregaAntes].filter(Boolean).sort()[0] || p.entrega || '';
+  return { anticipo, meta, limite, entregaAntes, objetivo, objetivoMs: objetivo ? finDelDia(objetivo) : Infinity };
+}
+function calcularPlan() {
+  const ag = agendaDe(doc);
+  const ahora = Date.now();
+  const imprimiendo = new Map();   // "pedido/item" → piezas que ya están en una impresora
+  ag.impresoras.forEach((x) => { if (x.placa) { const k = `${x.placa.pedido}/${x.placa.item}`; imprimiendo.set(k, (imprimiendo.get(k) || 0) + num(x.placa.piezas)); } });
+
+  const placas = [], sinTiempo = new Map(), pedidos = new Map();
+  doc.pedidos.filter((p) => activo(p) && faltan(p) > 0).forEach((p) => {
+    const f = fechasDe(p);
+    pedidos.set(p.id, { p, f, fin: 0, placas: 0, min: 0 });
+    (p.items || []).forEach((i, n) => {
+      const quedan = faltanDe(i) - (imprimiendo.get(`${p.id}/${i.id}`) || 0);
+      if (quedan <= 0) return;
+      const t = tiempoDe(p, i);
+      if (!t) {
+        const k = clave(i.producto);
+        const s = sinTiempo.get(k) || { producto: i.producto, piezas: 0, pedidos: new Set() };
+        s.piezas += quedan; s.pedidos.add(p.folio);
+        sinTiempo.set(k, s);
+        return;
+      }
+      const porPlaca = Math.round(num(t.porPlaca)), min = Math.round(num(t.min));
+      for (let resto = quedan, k = 0; resto > 0; resto -= porPlaca, k++) {
+        const piezas = Math.min(porPlaca, resto);
+        placas.push({ id: `${p.id}/${i.id}/${k}`, pedido: p.id, item: i.id, producto: i.producto, piezas,
+          min: piezas === porPlaca ? min : Math.max(10, Math.round((min * piezas) / porPlaca)), orden: [f.objetivoMs, p.folio || 0, n, k] });
+      }
+    });
+  });
+  const cmp = (a, b) => { for (let i = 0; i < a.orden.length; i++) if (a.orden[i] !== b.orden[i]) return a.orden[i] < b.orden[i] ? -1 : 1; return 0; };
+  placas.sort(cmp);
+
+  // Cuándo queda libre cada impresora (lo que imprime ahora termina a su hora; si ya pasó, en cuanto la revises)
+  const libres = ag.impresoras.map((x) => (x.placa ? Math.max(ahora, Date.parse(x.placa.inicio) + num(x.placa.min) * MIN_MS) : ahora));
+
+  function simular(aprovecharNoche) {
+    const libre = libres.slice(), fila = placas.slice(), salida = [];
+    while (fila.length) {
+      let k = 0;
+      libre.forEach((t, j) => { if (presente(t) < presente(libre[k])) k = j; });
+      const inicio = presente(libre[k]);
+      const parado = (pl) => presente(inicio + pl.min * MIN_MS) - (inicio + pl.min * MIN_MS);   // tiempo parada hasta que llegues
+      let elegida = 0;
+      if (aprovecharNoche && parado(fila[0]) > 30 * MIN_MS) {
+        for (let j = 1; j < Math.min(fila.length, 6); j++) if (parado(fila[j]) < parado(fila[elegida])) elegida = j;
+      }
+      const pl = fila.splice(elegida, 1)[0];
+      const fin = inicio + pl.min * MIN_MS;
+      salida.push({ ...pl, imp: k, inicio, fin, noche: fin > finJornada(inicio) });
+      libre[k] = fin;
+    }
+    return salida;
+  }
+  function calificar(salida) {
+    const fin = new Map();
+    salida.forEach((x) => fin.set(x.pedido, Math.max(fin.get(x.pedido) || 0, x.fin)));
+    let tarde = 0, meta = 0, pasado = 0, suma = 0;
+    fin.forEach((t, id) => {
+      const f = pedidos.get(id).f;
+      if (f.limite && t > finDelDia(f.limite)) tarde++;
+      if (f.entregaAntes && t > finDelDia(f.entregaAntes)) tarde++;
+      if (f.objetivo && t > f.objetivoMs) { meta++; pasado += t - f.objetivoMs; }
+      suma += t;
+    });
+    // Menos pedidos tarde; luego menos que pasan de la meta; luego menos horas pasadas de la meta; luego todo antes
+    return [tarde, meta, pasado, suma];
+  }
+  const a = simular(false), b = simular(true);
+  const ca = calificar(a), cb = calificar(b);
+  const mejor = ((x, y) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i]; return true; })(cb, ca) ? b : a;
+
+  // Cuándo sale cada pedido (incluye lo que se está imprimiendo)
+  ag.impresoras.forEach((x, k) => {
+    if (!x.placa) return;
+    const r = pedidos.get(x.placa.pedido);
+    if (r) r.fin = Math.max(r.fin, libres[k]);
+  });
+  mejor.forEach((x) => { const r = pedidos.get(x.pedido); r.fin = Math.max(r.fin, x.fin); r.placas++; r.min += x.min; });
+  pedidos.forEach((r) => {
+    const { f } = r;
+    r.estado = !f.objetivo ? 'sin'
+      : (f.limite && r.fin > finDelDia(f.limite)) || (f.entregaAntes && r.fin > finDelDia(f.entregaAntes)) ? 'tarde'
+      : f.meta && r.fin > finDelDia(f.meta) ? 'meta' : 'ok';
+  });
+  return { placas: mejor, libres, pedidos, sinTiempo: [...sinTiempo.values()], ahora };
+}
+
+// ── Pintar ──
+function pintar() {
+  if (!doc) return;
+  document.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === vista)));
+  $('#titulo').textContent = vista === 'tiempos' ? 'Tiempos y horario' : 'Qué imprimir';
+  plan = calcularPlan();
+  pintarResumen();
+  $('#contenido').innerHTML = vista === 'tiempos' ? htmlTiempos() : htmlAgenda();
+}
+function pintarResumen() {
+  const ag = agendaDe(doc);
+  const ocupadas = ag.impresoras.filter((x) => x.placa).length;
+  const enFila = plan.placas.reduce((s, x) => s + x.min, 0);
+  const ultimo = plan.placas.reduce((m, x) => Math.max(m, x.fin), 0);
+  $('#resumen').innerHTML = `
+    <li><strong>${ocupadas} de ${ag.impresoras.length}</strong><span>imprimiendo</span></li>
+    <li><strong>${enFila ? duracion(enFila) : '—'}</strong><span>${plan.placas.length === 1 ? '1 placa en fila' : `${plan.placas.length} placas en fila`}</span></li>
+    <li><strong>${ultimo ? cuando(ultimo) : '—'}</strong><span>sale lo último</span></li>`;
+}
+const pedidoDe = (id) => doc.pedidos.find((p) => p.id === id);
+const quien = (id) => { const p = pedidoDe(id); return p ? `#${p.folio} ${esc(p.cliente || 'Sin nombre')}` : 'Pedido borrado'; };
+const ESTADO_TXT = { ok: 'a tiempo', meta: 'pasa de la meta', tarde: 'no llega', sin: 'sin anticipo' };
+
+function htmlAgenda() {
+  const ag = agendaDe(doc);
+  const hayPedidos = doc.pedidos.some((p) => activo(p) && faltan(p) > 0);
+  if (!hayPedidos && !ag.impresoras.some((x) => x.placa)) {
+    return `<p class="vacio">No hay piezas por hacer en los pedidos activos. Cuando entre un pedido, aquí sale qué imprimir.</p>`;
+  }
+  return `${htmlAvisos()}
+    <h2>Ahora</h2>
+    <div class="impresoras">${ag.impresoras.map((x, k) => htmlImpresora(x, k)).join('')}</div>
+    ${plan.sinTiempo.length ? htmlFaltanTiempos() : ''}
+    ${plan.placas.length ? `<h2>Lo que sigue <small>${plan.placas.length} ${plan.placas.length === 1 ? 'placa' : 'placas'}</small></h2>
+      <p class="ayuda">Ordenado por lo que vence primero. Toca una placa para empezarla en otra impresora o cambiar su tiempo.</p>
+      ${htmlGantt()}${htmlDias()}` : ''}`;
+}
+
+function htmlAvisos() {
+  const items = [];
+  [...plan.pedidos.values()].filter((r) => r.placas || r.fin).sort((a, b) => a.f.objetivoMs - b.f.objetivoMs).forEach((r) => {
+    const { p, f } = r;
+    if (r.estado === 'tarde') {
+      const fecha = f.entregaAntes && r.fin > finDelDia(f.entregaAntes) ? f.entregaAntes : f.limite;
+      const atraso = (r.fin - finDelDia(fecha)) / MIN_MS;
+      items.push(`<li class="aviso aviso--rojo"><span><b>#${p.folio} ${esc(p.cliente || '')}</b> no llega ${fecha === f.entregaAntes ? 'a la fecha que pidió' : 'a su límite'} (${fechaCorta(fecha)}).</span>
+        <small>Su última placa sale ${cuando(r.fin)}: ${duracion(atraso)} tarde. Conviene avisarle al cliente o adelantar sus placas.</small></li>`);
+    } else if (r.estado === 'meta') {
+      items.push(`<li class="aviso aviso--naranja"><span><b>#${p.folio} ${esc(p.cliente || '')}</b> llega al límite, pero no a la meta (${fechaCorta(f.meta)}).</span>
+        <small>Su última placa sale ${cuando(r.fin)}.</small></li>`);
+    }
+  });
+  if (!items.length && plan.placas.length && !plan.sinTiempo.length) {
+    items.push(`<li class="aviso aviso--ok"><span><b>Todo llega a tiempo.</b></span><small>Siguiendo este orden, cada pedido sale antes de su meta.</small></li>`);
+  }
+  return items.length ? `<ul class="avisos">${items.join('')}</ul>` : '';
+}
+
+function htmlImpresora(x, k) {
+  const ahora = plan.ahora;
+  const siguientes = plan.placas.filter((pl) => pl.imp === k);
+  const sig = siguientes[0];
+  if (x.placa) {
+    const ini = Date.parse(x.placa.inicio), fin = ini + num(x.placa.min) * MIN_MS;
+    const pasada = ahora >= fin;
+    const pct = Math.min(100, Math.max(0, ((ahora - ini) / (fin - ini)) * 100));
+    return `<article class="imp ${pasada ? 'imp--revisar' : 'imp--imprimiendo'}">
+      <div class="imp__cabeza"><span class="imp__nombre">${esc(x.nombre)}</span><span class="imp__estado">${pasada ? 'Ya debió terminar' : 'Imprimiendo'}</span></div>
+      <p class="imp__que">${esc(x.placa.producto)} ×${x.placa.piezas}</p>
+      <p class="imp__quien">${quien(x.placa.pedido)}</p>
+      <div class="progreso" role="progressbar" aria-label="Avance de la placa" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <p class="imp__cuando">${pasada ? `Terminaba <b>${cuando(fin)}</b>. ¿Ya la quitaste?` : `Termina <b>${cuando(fin)}</b> · faltan ${duracion((fin - ahora) / MIN_MS)}`}</p>
+      <div class="imp__acciones">
+        <button type="button" class="boton" data-terminar="${esc(x.id)}">Terminó</button>
+        <button type="button" class="boton boton--secundario" data-liberar="${esc(x.id)}">Falló o la quité</button>
+      </div>
+      ${sig ? `<p class="imp__sigue">Después: <b>${esc(sig.producto)} ×${sig.piezas}</b> · ${quien(sig.pedido)} · ${duracion(sig.min)}</p>` : ''}
+    </article>`;
+  }
+  if (!sig) {
+    return `<article class="imp"><div class="imp__cabeza"><span class="imp__nombre">${esc(x.nombre)}</span><span class="imp__estado">Libre</span></div>
+      <p class="imp__quien">No hay nada en fila para esta impresora.</p></article>`;
+  }
+  const yaToca = sig.inicio <= ahora + 5 * MIN_MS;
+  const r = plan.pedidos.get(sig.pedido);
+  return `<article class="imp imp--libre">
+    <div class="imp__cabeza"><span class="imp__nombre">${esc(x.nombre)}</span><span class="imp__estado">Libre</span></div>
+    <p class="imp__que">${yaToca ? 'Pon ahora: ' : ''}${esc(sig.producto)} ×${sig.piezas}</p>
+    <p class="imp__quien">${quien(sig.pedido)}${r?.f.objetivo ? ` · ${r.f.objetivo === r.f.meta ? 'meta' : 'lo pidió para el'} ${fechaCorta(r.f.objetivo)}` : ''}</p>
+    <p class="imp__cuando">${duracion(sig.min)} · sale <b>${cuando(sig.fin)}</b> ${sig.noche ? '<span class="noche">☾ de noche</span>' : ''}</p>
+    ${yaToca ? '' : `<p class="imp__cuando">Fuera de tu horario: toca ponerla ${cuando(sig.inicio)}.</p>`}
+    <div class="imp__acciones"><button type="button" class="boton" data-empezar="${esc(sig.id)}" data-imp="${esc(x.id)}">Empezar</button></div>
+  </article>`;
+}
+
+// Productos de los pedidos sin tiempo de impresión: sin eso no se pueden acomodar
+function htmlFaltanTiempos() {
+  return `<h2>Falta saber cuánto tardan <small>${plan.sinTiempo.length}</small></h2>
+    <p class="ayuda">Anótalo una vez por producto, como lo dice el slicer para una placa llena. Se usa en todos los pedidos.</p>
+    <div class="tiempos-faltan">${plan.sinTiempo.map((s) => htmlTiempo(s.producto, `${s.piezas} ${s.piezas === 1 ? 'pieza' : 'piezas'} por hacer · pedido${s.pedidos.size === 1 ? '' : 's'} ${[...s.pedidos].map((f) => '#' + f).join(', ')}`, true)).join('')}</div>`;
+}
+function htmlTiempo(producto, sub = '', falta = false) {
+  const t = agendaDe(doc).tiempos[clave(producto)] || {};
+  const min = num(t.min);
+  const id = 't' + Math.random().toString(36).slice(2, 8);
+  return `<div class="tiempo${falta ? ' tiempo--falta' : ''}" data-tiempo="${esc(clave(producto))}">
+    <p class="tiempo__nombre">${esc(producto)}${sub ? `<small>${sub}</small>` : ''}</p>
+    <div class="tiempo__campos">
+      <label for="${id}-p">Piezas por placa<input id="${id}-p" data-campo="porPlaca" type="number" inputmode="numeric" min="1" step="1" value="${t.porPlaca || ''}"></label>
+      <label for="${id}-h">Horas<input id="${id}-h" data-campo="h" type="number" inputmode="numeric" min="0" step="1" value="${min ? Math.floor(min / 60) : ''}"></label>
+      <label for="${id}-m">Minutos<input id="${id}-m" data-campo="m" type="number" inputmode="numeric" min="0" max="59" step="1" value="${min ? min % 60 : ''}"></label>
+    </div>
+    ${tiempoValido(t) ? `<p class="tiempo__resumen"><b>${duracion(t.min / t.porPlaca)}</b> por pieza</p>` : ''}
+  </div>`;
+}
+function leerTiempo(caja) {
+  const v = (c) => caja.querySelector(`[data-campo="${c}"]`).value;
+  return { porPlaca: num(v('porPlaca')), min: num(v('h')) * 60 + num(v('m')) };
+}
+
+// Diagrama: un carril por impresora, con las noches sombreadas, la raya de "ahora" y el límite de cada pedido
+const PX_HORA = 34;
+const mayuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
+function htmlGantt() {
+  const ag = agendaDe(doc);
+  const t0 = (() => { const d = new Date(plan.ahora); d.setMinutes(0, 0, 0); return d.getTime() - HORA_MS; })();
+  const ultimo = Math.max(plan.ahora + 12 * HORA_MS, ...plan.placas.map((x) => x.fin));
+  const t1 = Math.min(ultimo + 2 * HORA_MS, t0 + 8 * 86400000);
+  const x = (t) => ((t - t0) / HORA_MS) * PX_HORA;
+  const ancho = x(t1);
+  const { desde, hasta } = ag.horario;
+  // Noches y encabezado de días
+  const tramo = (a, b) => { const l = Math.max(0, x(a)), w = Math.min(ancho, x(b)) - l; return w > 0 ? `<div class="gantt__noche" style="left:${l}px;width:${w}px"></div>` : ''; };
+  let noches = '', dias = `<span class="gantt__dia" style="left:0">${esc(mayuscula(diaTxt(t0)))}</span>`, horas = '';
+  for (let d = new Date(t0); d.getTime() < t1; d.setDate(d.getDate() + 1)) {
+    d.setHours(0, 0, 0, 0);
+    const medianoche = d.getTime();
+    // Fuera de tu horario: la madrugada (hasta que llegas) y la noche (desde que te vas)
+    noches += tramo(medianoche, enDia(medianoche, minutosDe(desde))) + tramo(enDia(medianoche, minutosDe(hasta)), medianoche + 86400000);
+    if (medianoche > t0) dias += `<span class="gantt__dia" style="left:${x(medianoche)}px">${esc(mayuscula(diaTxt(medianoche)))}</span>`;
+    for (let h = 6; h < 24; h += 6) { const t = medianoche + h * HORA_MS; if (t > t0 + HORA_MS && t < t1) horas += `<span class="gantt__hora" style="left:${x(t)}px">${h}:00</span>`; }
+  }
+  const ahora = `<div class="gantt__ahora" style="left:${x(plan.ahora)}px"></div>`;
+  const carriles = ag.impresoras.map((imp, k) => {
+    let bloques = '';
+    if (imp.placa) {
+      const ini = Math.max(t0, Date.parse(imp.placa.inicio)), fin = Math.max(plan.ahora, Date.parse(imp.placa.inicio) + num(imp.placa.min) * MIN_MS);
+      const r = plan.pedidos.get(imp.placa.pedido);
+      bloques += `<div class="bloque bloque--${r?.estado || 'sin'} bloque--ahora" style="left:${x(ini)}px;width:${Math.max(6, x(fin) - x(ini))}px;cursor:default" title="Imprimiendo: ${esc(imp.placa.producto)} ×${imp.placa.piezas}"><b>${esc(imp.placa.producto)} ×${imp.placa.piezas}</b><span>Imprimiendo · ${quien(imp.placa.pedido)}</span></div>`;
+    }
+    plan.placas.filter((pl) => pl.imp === k && pl.inicio < t1).forEach((pl) => {
+      const r = plan.pedidos.get(pl.pedido);
+      bloques += `<button type="button" class="bloque bloque--${r.estado}" style="left:${x(pl.inicio)}px;width:${Math.max(6, x(Math.min(pl.fin, t1)) - x(pl.inicio) - 2)}px" title="${esc(`${pl.producto} ×${pl.piezas} · ${hora(pl.inicio)}–${hora(pl.fin)}`)}" data-placa="${esc(pl.id)}"><b>#${r.p.folio} ${esc(pl.producto)} ×${pl.piezas}</b><span>${hora(pl.inicio)}–${hora(pl.fin)}</span></button>`;
+    });
+    return `<div class="gantt__carril">${bloques}</div>`;
+  }).join('');
+  const marcas = [...plan.pedidos.values()].filter((r) => r.placas && r.f.limite).map((r) => {
+    const t = finDelDia(r.f.entregaAntes || r.f.limite);
+    return t < t1 ? `<span class="marca-limite${r.estado === 'tarde' ? ' marca-limite--tarde' : ''}" style="left:${x(t)}px" title="Límite del pedido #${r.p.folio}">#${r.p.folio}</span>` : '';
+  }).join('');
+  return `<div class="gantt-caja"><div class="gantt">
+      <div class="gantt__nombres"><div class="gantt__esq"></div>${ag.impresoras.map((imp) => `<div>${esc(imp.nombre)}</div>`).join('')}<div class="gantt__esq gantt__esq--marcas">${marcas ? 'Límites' : ''}</div></div>
+      <div class="gantt__area" style="width:${ancho}px">
+        <div class="gantt__dias">${dias}${horas}</div>
+        ${carriles}
+        <div class="gantt__marcas">${marcas}</div>
+        <div style="position:absolute;inset:44px 0 0;pointer-events:none">${noches}</div>
+        ${ahora}
+      </div>
+    </div></div>
+    <ul class="leyenda solo-ancho">
+      <li><i style="background:#CDEBD8"></i>A tiempo</li><li><i style="background:#F8D3C4"></i>Pasa de la meta</li>
+      <li><i style="background:#F6C4D3"></i>No llega al límite</li><li><i style="background:#E9E2EA"></i>Sin anticipo</li>
+      <li><i style="background:repeating-linear-gradient(135deg, rgb(58 36 59 / 0.08) 0 4px, rgb(58 36 59 / 0.16) 4px 8px)"></i>Fuera de tu horario (${esc(desde)}–${esc(hasta)})</li>
+    </ul>`;
+}
+
+// Agenda por día: la versión de lista (es la principal en el celular)
+function htmlDias() {
+  const ag = agendaDe(doc);
+  const porDia = new Map();
+  plan.placas.forEach((pl) => { const d = isoDe(new Date(pl.inicio)); if (!porDia.has(d)) porDia.set(d, []); porDia.get(d).push(pl); });
+  return [...porDia.entries()].sort().map(([d, lista]) => `<section class="dia">
+    <h3>${esc(mayuscula(diaTxt(aFecha(d).getTime())))}${d !== hoyISO() && d !== diaSiguiente(hoyISO()) ? '' : ` · ${fechaCorta(d)}`}</h3>
+    <ol class="placas">${lista.sort((a, b) => a.inicio - b.inicio).map((pl) => {
+      const r = plan.pedidos.get(pl.pedido);
+      const otroDia = isoDe(new Date(pl.fin)) !== d;
+      return `<li><button type="button" class="placa placa--${r.estado}" data-placa="${esc(pl.id)}">
+        <span class="placa__hora">${hora(pl.inicio)}<small>a ${otroDia ? `${diaTxt(pl.fin)} ` : ''}${hora(pl.fin)}</small></span>
+        <span class="placa__que">${ag.impresoras.length > 1 ? `<span class="placa__imp">${esc(ag.impresoras[pl.imp].nombre.replace(/^Impresora\s*/i, 'I'))}</span>` : ''}${esc(pl.producto)} ×${pl.piezas}${pl.noche ? ' <span class="noche">☾ de noche</span>' : ''}</span>
+        <span class="placa__quien">${quien(pl.pedido)} · ${duracion(pl.min)} · ${ESTADO_TXT[r.estado]}${r.f.objetivo ? ` (${r.f.objetivo === r.f.meta ? 'meta' : 'lo pidió para el'} ${fechaMini(r.f.objetivo)})` : ''}</span>
+      </button></li>`;
+    }).join('')}</ol></section>`).join('');
+}
+
+// ── Vista Tiempos y horario ──
+function htmlTiempos() {
+  const ag = agendaDe(doc);
+  const enPedidos = new Map();
+  doc.pedidos.filter((p) => activo(p)).forEach((p) => (p.items || []).filter(seHace).forEach((i) => { if (!enPedidos.has(clave(i.producto))) enPedidos.set(clave(i.producto), i.producto); }));
+  const grupos = [...new Set(PRODUCTOS.map((x) => x.grupo))];
+  return `
+    <h2>Tus impresoras</h2>
+    <div class="ajustes" id="taller">
+      ${ag.impresoras.map((x) => `<div class="fila-imp" data-imp-fila="${esc(x.id)}"><input aria-label="Nombre de la impresora" value="${esc(x.nombre)}" maxlength="30">${ag.impresoras.length > 1 ? `<button type="button" class="chico" data-quitar-imp="${esc(x.id)}" ${x.placa ? 'disabled title="Está imprimiendo"' : ''}>Quitar</button>` : ''}</div>`).join('')}
+      <button type="button" class="boton-texto" id="agregar-imp">+ Agregar impresora</button>
+      <div class="campos">
+        <label class="campo"><span>Llegas a las</span><input type="time" id="desde" value="${esc(ag.horario.desde)}"></label>
+        <label class="campo"><span>Te vas a las</span><input type="time" id="hasta" value="${esc(ag.horario.hasta)}"></label>
+      </div>
+      <p class="ayuda" style="margin:0">Es cuando puedes quitar una placa y poner otra. Las impresoras siguen trabajando de noche: la agenda acomoda las placas largas para que la última del día dure hasta que regreses.</p>
+      <button type="button" class="boton" id="guardar-taller">Guardar</button>
+    </div>
+    <h2>Tiempos de impresión</h2>
+    <p class="ayuda">Cuántas piezas caben en una placa y cuánto tarda la placa llena, como lo dice el slicer. Se guarda al salir del campo; para borrar un tiempo, deja los campos vacíos.</p>
+    ${enPedidos.size ? `<h3 class="ayuda" style="margin-top:16px;font-weight:600;color:var(--ciruela)">En tus pedidos activos</h3><div class="lista-tiempos">${[...enPedidos.values()].map((n) => htmlTiempo(n, '', !tiempoValido(ag.tiempos[clave(n)]))).join('')}</div>` : ''}
+    ${grupos.map((g) => {
+      const lista = PRODUCTOS.filter((x) => x.grupo === g && !enPedidos.has(clave(x.n)));
+      if (!lista.length) return '';
+      const con = lista.filter((x) => tiempoValido(ag.tiempos[clave(x.n)])).length;
+      return `<details class="catalogo" style="margin-top:12px"><summary>${esc(g)}<small>${con} de ${lista.length} con tiempo</small></summary><div class="lista-tiempos">${lista.map((x) => htmlTiempo(x.n, x.nota ? esc(x.nota) : '')).join('')}</div></details>`;
+    }).join('')}`;
+}
+
+// ── Hoja de una placa ──
+const hoja = $('#hoja');
+function abrirPlaca(id) {
+  const pl = plan.placas.find((x) => x.id === id);
+  if (!pl) return;
+  const ag = agendaDe(doc);
+  const p = pedidoDe(pl.pedido), i = (p?.items || []).find((x) => x.id === pl.item);
+  const r = plan.pedidos.get(pl.pedido);
+  const t = tiempoDe(p, i) || {};
+  $('#hoja-titulo').textContent = `${pl.producto} ×${pl.piezas}`;
+  const libres = ag.impresoras.filter((x) => !x.placa);
+  $('#hoja-cuerpo').innerHTML = `
+    <dl class="hoja__datos">
+      <dt>Pedido</dt><dd>${quien(pl.pedido)}</dd>
+      <dt>Agenda</dt><dd>${esc(ag.impresoras[pl.imp].nombre)} · ${cuando(pl.inicio)} a ${cuando(pl.fin)}</dd>
+      <dt>Dura</dt><dd>${duracion(pl.min)}${pl.noche ? ' · <span class="noche">☾ de noche</span>' : ''}</dd>
+      ${r.f.meta ? `<dt>Meta</dt><dd>${fechaCorta(r.f.meta)} · límite ${fechaCorta(r.f.limite)}</dd>` : '<dt>Plazo</dt><dd>Sin anticipo: el plazo no ha empezado</dd>'}
+      ${r.f.entregaAntes ? `<dt>Lo pidió</dt><dd>${fechaCorta(r.f.entregaAntes)}</dd>` : ''}
+      <dt>Pedido completo</dt><dd>sale ${cuando(r.fin)} · ${ESTADO_TXT[r.estado]}</dd>
+    </dl>
+    <div class="hoja__botones">${libres.length ? libres.map((x) => `<button type="button" class="boton" data-empezar="${esc(pl.id)}" data-imp="${esc(x.id)}">Empezar ahora en ${esc(x.nombre)}</button>`).join('') : '<p class="ayuda" style="margin:0">Las impresoras están ocupadas. Cuando una termine, esta placa sale en su tarjeta.</p>'}</div>
+    <fieldset>
+      <legend>Tiempo de ${esc(pl.producto)}</legend>
+      <div class="tiempo__campos" id="hoja-tiempo">
+        <label for="ht-p">Piezas por placa<input id="ht-p" data-campo="porPlaca" type="number" inputmode="numeric" min="1" value="${t.porPlaca || ''}"></label>
+        <label for="ht-h">Horas<input id="ht-h" data-campo="h" type="number" inputmode="numeric" min="0" value="${t.min ? Math.floor(t.min / 60) : ''}"></label>
+        <label for="ht-m">Minutos<input id="ht-m" data-campo="m" type="number" inputmode="numeric" min="0" max="59" value="${t.min ? t.min % 60 : ''}"></label>
+      </div>
+      <p class="ayuda" style="margin:0">${t.origen === 'pedido' ? 'Este pedido usa un tiempo propio.' : 'Es el tiempo de este producto en todos los pedidos.'}</p>
+      <button type="button" class="boton boton--secundario" data-guardar-tiempo="producto" data-pedido="${esc(pl.pedido)}" data-item="${esc(pl.item)}">Guardar para todos los pedidos</button>
+      <button type="button" class="boton-texto" data-guardar-tiempo="pedido" data-pedido="${esc(pl.pedido)}" data-item="${esc(pl.item)}">Solo para este pedido</button>
+      ${t.origen === 'pedido' ? `<button type="button" class="boton-texto" data-quitar-ajuste="${esc(`${pl.pedido}/${pl.item}`)}">Usar el tiempo del producto</button>` : ''}
+    </fieldset>`;
+  hoja.showModal();
+}
+
+// ── Eventos ──
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.vista) {
+    vista = b.dataset.vista;
+    history.replaceState(null, '', vista === 'tiempos' ? '#tiempos' : location.pathname);
+    pintar();
+  } else if (b.dataset.empezar) {
+    const pl = plan.placas.find((x) => x.id === b.dataset.empezar);
+    if (!pl) return;
+    hacer({ t: 'empezar', imp: b.dataset.imp, placa: { pedido: pl.pedido, item: pl.item, producto: pl.producto, piezas: pl.piezas, min: pl.min, inicio: new Date().toISOString() } });
+    if (hoja.open) hoja.close();
+  } else if (b.dataset.terminar) {
+    hacer({ t: 'terminar', imp: b.dataset.terminar });
+  } else if (b.dataset.liberar) {
+    const imp = agendaDe(doc).impresoras.find((x) => x.id === b.dataset.liberar);
+    if (imp?.placa && confirm(`¿Quitar ${imp.placa.producto} ×${imp.placa.piezas} de ${imp.nombre}? Las piezas regresan a la fila.`)) hacer({ t: 'liberar', imp: imp.id });
+  } else if (b.dataset.placa) {
+    abrirPlaca(b.dataset.placa);
+  } else if (b.dataset.guardarTiempo) {
+    const v = leerTiempo($('#hoja-tiempo'));
+    if (!tiempoValido(v)) { alert('Escribe las piezas por placa y cuánto tarda.'); return; }
+    const p = pedidoDe(b.dataset.pedido), i = (p?.items || []).find((x) => x.id === b.dataset.item);
+    if (!i) return;
+    if (b.dataset.guardarTiempo === 'pedido') hacer({ t: 'ajuste', clave: `${p.id}/${i.id}`, valor: v });
+    else {
+      hacer({ t: 'tiempo', clave: clave(i.producto), valor: v });
+      if (agendaDe(doc).ajustes[`${p.id}/${i.id}`]) hacer({ t: 'ajuste', clave: `${p.id}/${i.id}`, valor: null });
+    }
+    hoja.close();
+  } else if (b.dataset.quitarAjuste) {
+    hacer({ t: 'ajuste', clave: b.dataset.quitarAjuste, valor: null });
+    hoja.close();
+  } else if (b.id === 'agregar-imp') {
+    const caja = $('#taller');
+    const n = caja.querySelectorAll('[data-imp-fila]').length + 1;
+    const fila = document.createElement('div');
+    fila.className = 'fila-imp';
+    fila.dataset.impFila = nuevoId('i');
+    fila.innerHTML = `<input aria-label="Nombre de la impresora" value="Impresora ${n}" maxlength="30"><button type="button" class="chico" data-quitar-imp="${fila.dataset.impFila}">Quitar</button>`;
+    b.before(fila);
+  } else if (b.dataset.quitarImp) {
+    b.closest('[data-imp-fila]').remove();
+  } else if (b.id === 'guardar-taller') {
+    const impresoras = [...document.querySelectorAll('[data-imp-fila]')].map((f, k) => ({ id: f.dataset.impFila, nombre: f.querySelector('input').value.trim() || `Impresora ${k + 1}` }));
+    const desde = $('#desde').value || '08:00', hasta = $('#hasta').value || '23:00';
+    if (minutosDe(hasta) <= minutosDe(desde)) { alert('La hora en que te vas tiene que ser después de la hora en que llegas.'); return; }
+    if (!impresoras.length) return;
+    hacer({ t: 'taller', impresoras, horario: { desde, hasta } });
+    mostrarEstado('Guardado.');
+  }
+});
+// Los tiempos se guardan al salir de la tarjeta del producto (no de cada campo, para no repintar mientras escribes),
+// cuando los tres datos están completos (o los tres vacíos, para borrarlo)
+document.addEventListener('focusout', (e) => {
+  const caja = e.target.closest('[data-tiempo]');
+  if (!caja || caja.contains(e.relatedTarget)) return;
+  const v = leerTiempo(caja);
+  const vacio = [...caja.querySelectorAll('input')].every((x) => !x.value);
+  const ag = agendaDe(doc);
+  if (tiempoValido(v)) {
+    const antes = ag.tiempos[caja.dataset.tiempo];
+    if (!antes || antes.porPlaca !== Math.round(v.porPlaca) || antes.min !== Math.round(v.min)) hacer({ t: 'tiempo', clave: caja.dataset.tiempo, valor: v });
+  } else if (vacio && ag.tiempos[caja.dataset.tiempo]) {
+    hacer({ t: 'tiempo', clave: caja.dataset.tiempo, valor: null });
+  }
+});
+hoja.addEventListener('click', (e) => { if (e.target === hoja) hoja.close(); });
+
+cargar();
+</script>
+</body>
+</html>
