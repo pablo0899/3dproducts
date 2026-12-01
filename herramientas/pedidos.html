@@ -178,8 +178,10 @@
 
   /* ── Historial de pagos ── */
   /* Pedidos | Pagos | Códigos: a todo lo ancho en el celular, como un control segmentado */
-  .vistas { display: flex; }
-  .vistas button { flex: 1; }
+  /* Cinco vistas: en el teléfono van compactas y, si aun así no caben (360 px), la fila se desliza de lado */
+  .vistas { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .vistas::-webkit-scrollbar { display: none; }
+  .vistas button { flex: 1 0 auto; padding: 0 7px; font-size: 0.84rem; }
   @media (min-width: 640px) { .vistas { display: inline-flex; justify-self: start; } .vistas button { flex: none; padding: 0 20px; } }
   .cobros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
   .cobros li { padding: 12px; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); }
@@ -288,6 +290,75 @@
     .resumen { grid-template-columns: repeat(3, 1fr) 1.6fr; }
     .resumen .resumen__alerta { grid-column: auto; }
   }
+  /* ── Cliente en la hoja del pedido: buscar uno que ya compró o registrar uno nuevo ── */
+  .cliente-buscar { position: relative; }
+  .sugerencias { display: grid; gap: 2px; margin: 6px 0 0; padding: 4px; list-style: none; border-radius: 12px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde), var(--sombra); }
+  .sugerencias button { width: 100%; display: grid; gap: 1px; min-height: 48px; padding: 8px 10px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+  .sugerencias button:hover, .sugerencias button:focus-visible { background: var(--tinte); }
+  .sugerencias b { font-weight: 600; }
+  .sugerencias small { color: var(--suave); font-size: 0.8rem; }
+  .cliente-elegido { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde); }
+  .cliente-elegido b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .cliente-elegido small { color: var(--suave); font-size: 0.8rem; }
+  .cliente-elegido button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: rgb(58 36 59 / 0.07); font-weight: 600; cursor: pointer; }
+  .avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ciruela); color: var(--marfil); font-family: var(--display); font-size: 1.15rem; }
+  .cliente-existe { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: rgb(224 122 95 / 0.15); font-size: 0.88rem; }
+  .cliente-existe button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ciruela); color: var(--marfil); font-weight: 600; cursor: pointer; }
+  .cliente-nuevo { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--tinte); }
+  .cliente-nuevo > p { margin: 0; font-size: 0.85rem; font-weight: 600; }
+  .cliente-nuevo .campo > span { font-size: 0.8rem; }
+
+  /* ── Productos: foto, cantidad con − y + ── */
+  .renglon__cabeza { grid-column: 1 / -1; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: end; padding-right: 36px; }
+  .renglon__prod { display: grid; align-self: center; margin: 0; line-height: 1.3; }
+  .renglon__prod small { color: var(--suave); font-size: 0.75rem; }
+  .renglon__prod b { font-weight: 600; overflow-wrap: anywhere; }
+  .renglon__foto { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--tinte); }
+  .renglon__foto--vacia, .prod__foto--vacia { display: grid; place-items: center; color: var(--ciruela-2); font-family: var(--display); font-size: 1.4rem; }
+  .paso { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 10px; background: var(--blanco); overflow: hidden; }
+  .paso button { border: 0; background: rgb(58 36 59 / 0.05); font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+  .paso button:hover { background: rgb(58 36 59 / 0.1); }
+  .hoja .paso input { min-height: 46px; border: 0; border-radius: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .elegir-productos { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 20px 16px; border: 1.5px dashed rgb(58 36 59 / 0.3); border-radius: 14px; background: var(--blanco); color: var(--berry-texto); font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .elegir-productos small { color: var(--suave); font-weight: 400; font-size: 0.82rem; }
+  .plazo-hoja { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--suave); font-size: 0.8rem; }
+  .plazo-hoja:empty { display: none; }
+  .plazo-hoja button { min-height: 32px; padding: 0 10px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 999px; background: var(--blanco); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+
+  /* ── Selector de productos con foto ── */
+  #selector { width: min(100%, 760px); }
+  .selector__hoja { padding-bottom: 0; }
+  .selector__lista { display: grid; gap: 16px; padding-bottom: 8px; }
+  .selector__lista h3 { margin: 4px 0 0; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--suave); }
+  .prods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 560px) { .prods { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 720px) { .prods { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .prod {
+    position: relative; display: grid; align-content: start; gap: 2px; padding: 0 0 10px; overflow: hidden;
+    border: 0; border-radius: 12px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde); text-align: left; cursor: pointer;
+  }
+  .prod[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--berry-texto); }
+  .prod__foto { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--tinte); margin-bottom: 6px; }
+  .prod__nombre { padding: 0 10px; font-size: 0.85rem; font-weight: 600; line-height: 1.25; }
+  .prod__precio { padding: 0 10px; color: var(--suave); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+  .prod__cuantos { position: absolute; top: 8px; right: 8px; min-width: 32px; padding: 4px 8px; border-radius: 999px; background: var(--berry-texto); color: var(--marfil); font-size: 0.85rem; font-weight: 700; text-align: center; }
+  .prod--otro { align-content: center; justify-items: center; min-height: 140px; padding: 10px; border: 1.5px dashed rgb(58 36 59 / 0.3); box-shadow: none; text-align: center; color: var(--berry-texto); }
+  .selector__pie { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--marfil) 70%, rgb(253 251 247 / 0)); }
+  .selector__pie .boton { width: 100%; }
+
+  /* ── Vista Clientes ── */
+  .tabla--clientes { min-width: 820px; }
+  .promos-si { color: #1F7A52; font-weight: 600; }
+  .ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 12px; border-radius: 12px; background: var(--tinte); }
+  .ficha div { min-width: 0; }
+  .ficha dt { color: var(--suave); font-size: 0.75rem; }
+  .ficha dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .historial { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .historial button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--blanco); box-shadow: 0 0 0 1px var(--borde); text-align: left; cursor: pointer; }
+  .historial small { grid-column: 1 / -1; color: var(--suave); font-size: 0.8rem; }
+  .historial b { font-variant-numeric: tabular-nums; }
+  .cumple-fila { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+  .cumple-fila select { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid rgb(58 36 59 / 0.2); border-radius: 10px; background: var(--blanco); font-size: 16px; }
 </style>
 </head>
 <body>
@@ -320,6 +391,7 @@
       <button type="button" data-vista="prioridad" aria-pressed="false">Prioridad</button>
       <button type="button" data-vista="pagos" aria-pressed="false">Pagos</button>
       <button type="button" data-vista="codigos" aria-pressed="false">Códigos</button>
+      <button type="button" data-vista="clientes" aria-pressed="false">Clientes</button>
     </div>
     <label class="busqueda">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -338,6 +410,7 @@
   <button type="button" class="boton boton--secundario" id="importar" data-solo-vista="pedidos">Importar chat</button>
   <button type="button" class="boton" id="agregar" data-solo-vista="pedidos pagos"><span aria-hidden="true">＋</span> Nuevo pedido</button>
   <button type="button" class="boton" id="generar-codigos" data-solo-vista="codigos" hidden><span aria-hidden="true">＋</span> Generar códigos</button>
+  <button type="button" class="boton" id="nuevo-cliente" data-solo-vista="clientes" hidden><span aria-hidden="true">＋</span> Nuevo cliente</button>
 </div>
 
 <datalist id="productos-conocidos"></datalist>
@@ -353,10 +426,14 @@
     <ul class="revision" id="revision" hidden></ul>
 
     <div class="campos">
-      <label class="campo campo--ancho">
-        <span>Cliente</span>
-        <input name="cliente" autocomplete="off" placeholder="Nombre de quien encarga">
-      </label>
+      <div class="campo campo--ancho">
+        <span id="cliente-titulo">Cliente</span>
+        <div class="cliente-elegido" id="cliente-elegido" hidden></div>
+        <div class="cliente-buscar" id="cliente-buscar">
+          <input name="cliente" autocomplete="off" placeholder="Busca por nombre o WhatsApp, o escribe uno nuevo" aria-labelledby="cliente-titulo" aria-controls="sugerencias" aria-autocomplete="list">
+          <ul class="sugerencias" id="sugerencias" hidden></ul>
+        </div>
+      </div>
       <div class="campo campo--ancho">
         <span id="via-titulo">Cómo lo contactamos</span>
         <div class="chips" id="chips-via" role="group" aria-labelledby="via-titulo"></div>
@@ -365,12 +442,18 @@
         <span id="contacto-etiqueta">Celular</span>
         <input name="contacto" autocomplete="off">
       </label>
+      <p class="cliente-existe" id="cliente-existe" hidden></p>
+      <div class="cliente-nuevo" id="cliente-nuevo" hidden>
+        <p>Cliente nuevo: se guarda en tus clientes</p>
+        <div class="campo"><span id="origen-titulo">¿Cómo nos conoció?</span><div class="chips" id="chips-origen" role="group" aria-labelledby="origen-titulo"></div></div>
+        <div class="campo"><span id="promos-titulo">¿Quiere recibir promociones por WhatsApp?</span><div class="chips" id="chips-promos" role="group" aria-labelledby="promos-titulo"></div></div>
+      </div>
     </div>
 
     <div class="seccion-hoja">
       <p class="seccion-hoja__titulo">Productos</p>
       <div id="items" class="seccion-hoja"></div>
-      <button type="button" class="agregar-renglon" id="agregar-item">+ Agregar producto</button>
+      <button type="button" class="agregar-renglon" id="agregar-item" hidden>+ Agregar producto</button>
     </div>
 
     <div class="seccion-hoja">
@@ -392,6 +475,7 @@
         <span>Entrega <small>(opcional)</small></span>
         <input name="entrega" type="date">
       </label>
+      <p class="plazo-hoja campo--ancho" id="plazo-hoja" style="margin:-4px 0 0"></p>
       <div class="campo campo--ancho">
         <span id="estado-titulo">Estado</span>
         <div class="chips" id="chips-estado" role="group" aria-labelledby="estado-titulo"></div>
@@ -403,6 +487,7 @@
       <div id="pagos" class="seccion-hoja"></div>
       <div class="botones-fila">
         <button type="button" class="agregar-renglon" id="agregar-pago">+ Registrar pago</button>
+        <button type="button" class="agregar-renglon" id="anticipo" hidden></button>
         <button type="button" class="agregar-renglon" id="liquidar" hidden></button>
       </div>
     </div>
@@ -428,6 +513,62 @@
     <div class="hoja__acciones">
       <button type="button" class="borrar" id="borrar" hidden>Eliminar</button>
       <button type="button" class="boton boton--secundario" data-cerrar>Cancelar</button>
+      <button type="submit" class="boton">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="selector" aria-labelledby="selector-titulo">
+  <div class="hoja selector__hoja">
+    <span class="hoja__asa" aria-hidden="true"></span>
+    <div class="hoja__cabeza">
+      <h2 id="selector-titulo">Elige los productos</h2>
+      <button type="button" class="cerrar" data-cerrar-selector aria-label="Cerrar">×</button>
+    </div>
+    <label class="busqueda">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="selector-buscar" type="search" placeholder="Buscar producto" autocomplete="off" aria-label="Buscar producto">
+    </label>
+    <div class="selector__lista" id="selector-lista"></div>
+    <div class="selector__pie"><button type="button" class="boton" data-cerrar-selector id="selector-listo">Listo</button></div>
+  </div>
+</dialog>
+
+<dialog id="cliente-hoja" aria-labelledby="cliente-hoja-titulo">
+  <form class="hoja" id="cliente-form" novalidate>
+    <span class="hoja__asa" aria-hidden="true"></span>
+    <div class="hoja__cabeza">
+      <h2 id="cliente-hoja-titulo">Cliente</h2>
+      <button type="button" class="cerrar" data-cerrar-cliente aria-label="Cerrar">×</button>
+    </div>
+    <p class="aviso-hoja" id="aviso-cliente" role="alert" hidden></p>
+    <dl class="ficha" id="cliente-ficha" hidden></dl>
+    <div class="campos">
+      <label class="campo campo--ancho"><span>Nombre</span><input name="nombre" autocomplete="off" required></label>
+      <label class="campo campo--ancho"><span>WhatsApp <small>(10 dígitos)</small></span><input name="whatsapp" type="tel" inputmode="tel" autocomplete="off" placeholder="228 123 4567"></label>
+      <label class="campo"><span>Instagram</span><input name="instagram" autocomplete="off" placeholder="@usuario"></label>
+      <label class="campo"><span>Correo</span><input name="correo" type="email" inputmode="email" autocomplete="off" placeholder="nombre@correo.com"></label>
+      <div class="campo campo--ancho"><span id="cumple-titulo">Cumpleaños <small>(opcional)</small></span>
+        <div class="cumple-fila" role="group" aria-labelledby="cumple-titulo">
+          <select name="cumpleDia" aria-label="Día del cumpleaños"><option value="">Día</option></select>
+          <select name="cumpleMes" aria-label="Mes del cumpleaños"><option value="">Mes</option></select>
+        </div></div>
+      <label class="campo campo--ancho"><span>Zona o colonia</span><input name="zona" autocomplete="off" placeholder="Ej. Centro, Xalapa"></label>
+      <div class="campo campo--ancho"><span id="c-origen-titulo">¿Cómo nos conoció?</span><div class="chips" id="c-chips-origen" role="group" aria-labelledby="c-origen-titulo"></div></div>
+      <div class="campo campo--ancho"><span id="c-promos-titulo">¿Quiere recibir promociones por WhatsApp?</span><div class="chips" id="c-chips-promos" role="group" aria-labelledby="c-promos-titulo"></div><small id="c-promos-el"></small></div>
+      <label class="campo campo--ancho"><span>Nota <small>(opcional)</small></span><textarea name="nota" rows="2" placeholder="Ej. Prefiere entregas en el centro. Le gustan los colores pastel."></textarea></label>
+    </div>
+    <div class="seccion-hoja" id="cliente-historial-caja" hidden>
+      <p class="seccion-hoja__titulo">Sus pedidos</p>
+      <ul class="historial" id="cliente-historial"></ul>
+    </div>
+    <div class="botones-fila">
+      <button type="button" class="agregar-renglon" id="cliente-pedido">+ Nuevo pedido para este cliente</button>
+      <a class="agregar-renglon" id="cliente-whatsapp" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" hidden>Escribirle por WhatsApp</a>
+    </div>
+    <div class="hoja__acciones">
+      <button type="button" class="borrar" id="cliente-borrar" hidden>Eliminar</button>
+      <button type="button" class="boton boton--secundario" data-cerrar-cliente>Cancelar</button>
       <button type="submit" class="boton">Guardar</button>
     </div>
   </form>
@@ -656,13 +797,112 @@ const claveContacto = (p) => (viaDe(p) === 'celular' ? String(contactoDe(p)).rep
 const mismoCliente = (a, b) => (!!a.cliente && !!b.cliente && a.cliente.trim().toLowerCase() === b.cliente.trim().toLowerCase())
   || (viaDe(a) === viaDe(b) && claveContacto(a).length >= 5 && claveContacto(a) === claveContacto(b));
 
+// ── Fotos de los productos del catálogo (herramientas/productos/<id>.webp, de scripts/miniaturas-taller.py) ──
+const VERSION_FOTOS = '20261201';
+const inicial = (t) => (String(t || '').trim().charAt(0) || '+').toUpperCase();
+function fotoHtml(nombre, clase) {
+  const p = prodDe(nombre);
+  return p ? `<img class="${clase}" src="productos/${encodeURIComponent(p.id)}.webp?v=${VERSION_FOTOS}" alt="" loading="lazy" data-foto="${esc(inicial(nombre))}">`
+    : `<span class="${clase} ${clase}--vacia" aria-hidden="true">${esc(inicial(nombre))}</span>`;
+}
+// Si falta la foto de un producto nuevo del catálogo, queda su inicial (sin onerror: la CSP no deja atributos de script)
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.foto) return;
+  const span = document.createElement('span');
+  const clase = img.className.split(' ')[0];
+  span.className = `${clase} ${clase}--vacia`;
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = img.dataset.foto;
+  img.replaceWith(span);
+}, true);
+
+// ── Clientes (doc.clientes, en el mismo documento que los pedidos) ──
+// Cada cliente: { id, nombre, whatsapp (10 dígitos), instagram, correo, cumple ('MM-DD'), zona, origen, promos (true, false
+// o null = sin preguntar), promosEl (cuándo aceptó), nota, creado }. Cada pedido guarda `clienteId` y una copia del nombre
+// y del contacto (para la tabla y el mensaje). Lo que ha comprado no se guarda: se calcula de sus pedidos (datosCliente).
+const ORIGENES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', recomendacion: 'Recomendación', aliado: 'Aliado', bazar: 'Bazar o feria', otro: 'Otro' };
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const clientes = () => doc?.clientes || [];
+const diez = (t) => String(t || '').replace(/\D/g, '').slice(-10);
+const normNombre = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+const clientePorId = (id) => (id ? clientes().find((c) => c.id === id) : null);
+const pedidosDeCliente = (id) => (doc?.pedidos || []).filter((p) => p.clienteId === id);
+const cumpleTexto = (mmdd) => { const [m, d] = String(mmdd || '').split('-').map(Number); return m && d ? `${d} de ${MESES_LARGOS[m - 1]}` : ''; };
+// El contacto de un pedido (medio + valor) como campos del cliente
+function contactoComoCliente(via, contacto) {
+  if (!String(contacto || '').trim()) return {};
+  if (via === 'instagram') return usuarioIg(contacto) ? { instagram: usuarioIg(contacto) } : {};
+  if (via === 'correo') return { correo: String(contacto).trim() };
+  return diez(contacto).length === 10 ? { whatsapp: diez(contacto) } : {};
+}
+// El cliente que ya tiene ese WhatsApp, Instagram o correo
+function clienteConContacto(lista, datos) {
+  const w = diez(datos.whatsapp), ig = String(datos.instagram || '').toLowerCase(), co = String(datos.correo || '').trim().toLowerCase();
+  return lista.find((c) => (w.length === 10 && diez(c.whatsapp) === w) || (ig && String(c.instagram || '').toLowerCase() === ig)
+    || (co && String(c.correo || '').toLowerCase() === co)) || null;
+}
+// Lo que ha comprado (sin contar los pedidos cancelados)
+function datosCliente(c) {
+  const ps = pedidosDeCliente(c.id).filter((p) => p.estado !== 'cancelado');
+  const fechas = ps.map((p) => p.fecha || String(p.creado || '').slice(0, 10)).filter(Boolean).sort();
+  const gastado = ps.reduce((s, p) => s + total(p), 0);
+  const prods = new Map();
+  ps.forEach((p) => (p.items || []).filter((i) => seHace(i) && i.producto).forEach((i) => prods.set(i.producto, (prods.get(i.producto) || 0) + cantidadDe(i))));
+  const ultima = fechas.at(-1) || '';
+  return { n: ps.length, gastado, promedio: ps.length ? gastado / ps.length : 0, primera: fechas[0] || '', ultima,
+    dias: ultima ? Math.max(0, -diasHasta(ultima)) : null, productos: [...prods].sort((a, b) => b[1] - a[1]).map(([n]) => n) };
+}
+const contactoCorto = (c) => (c.whatsapp ? celularVisible(c.whatsapp) : c.instagram ? '@' + c.instagram : c.correo || 'Sin contacto');
+const resumenCliente = (c, s = datosCliente(c)) => [contactoCorto(c), s.n ? `${s.n} ${s.n === 1 ? 'pedido' : 'pedidos'}` : 'sin pedidos',
+  s.ultima ? `última compra ${fechaMini(s.ultima)}` : ''].filter(Boolean).join(' · ');
+// Guarda un cliente (nuevo o cambios). Si es nuevo y otro dispositivo ya registró a alguien con el mismo contacto, se junta con él.
+// Devuelve el id con el que quedó. Si cambia el nombre, se actualiza la copia en sus pedidos
+function guardarCliente(d, c) {
+  let x = d.clientes.find((y) => y.id === c.id);
+  if (!x) {
+    x = clienteConContacto(d.clientes, c);
+    if (!x) { d.clientes.push({ ...c }); return c.id; }
+    for (const [k, v] of Object.entries(c)) if (k !== 'id' && v != null && v !== '' && (x[k] == null || x[k] === '')) x[k] = v;
+    return x.id;
+  }
+  const antes = x.nombre;
+  Object.assign(x, c);
+  if (c.nombre && c.nombre !== antes) d.pedidos.forEach((p) => { if (p.clienteId === x.id) p.cliente = c.nombre; });
+  return x.id;
+}
+// Los pedidos de antes de la lista de clientes: cada uno se enlaza con el cliente del mismo contacto (o del mismo nombre,
+// si el pedido no trae contacto) o se crea uno. El id sale del pedido, así dos dispositivos crean el mismo cliente
+function enlazarClientes(d) {
+  [...d.pedidos].sort((a, b) => (a.folio || 0) - (b.folio || 0)).forEach((p) => {
+    if (p.clienteId && d.clientes.some((c) => c.id === p.clienteId)) return;
+    const datos = contactoComoCliente(viaDe(p), contactoDe(p));
+    let c = clienteConContacto(d.clientes, datos)
+      || (!Object.keys(datos).length ? d.clientes.find((x) => normNombre(x.nombre) === normNombre(p.cliente)) : null);
+    if (!c) {
+      c = { id: 'c-' + p.id, nombre: String(p.cliente || 'Sin nombre').trim(), ...datos, origen: '', promos: null, creado: p.creado || p.fecha || '' };
+      d.clientes.push(c);
+    } else {
+      for (const [k, v] of Object.entries(datos)) if (v && !c[k]) c[k] = v;
+      // "Ana" y luego "Ana López": se queda el nombre más completo
+      const nuevo = String(p.cliente || '').trim();
+      if (nuevo.length > c.nombre.length && normNombre(nuevo).startsWith(normNombre(c.nombre))) c.nombre = nuevo;
+    }
+    p.clienteId = c.id;
+  });
+  d.pedidos.forEach((p) => { const c = d.clientes.find((x) => x.id === p.clienteId); if (c) p.cliente = c.nombre; });
+}
+
 // ── Acciones y guardado (mismo esquema que el inventario y las ideas) ──
 // Avisos de códigos que se quitaron al aplicar una acción (otro dispositivo usó el mismo código antes)
 const avisosCodigos = [];
 function aplicar(a, d) {
   d.codigos = d.codigos || [];
+  d.clientes = d.clientes || [];
   const i = d.pedidos.findIndex((x) => x.id === a.id);
   if (a.t === 'guardar') {
+    // El cliente va en la misma acción que el pedido: si es nuevo (o cambió su contacto) se guardan juntos
+    if (a.cliente) { const cid = guardarCliente(d, a.cliente); if (a.item) a.item.clienteId = cid; }
     if (i >= 0) Object.assign(d.pedidos[i], a.item);
     else d.pedidos.unshift({ ...a.item, folio: d.pedidos.reduce((m, p) => Math.max(m, p.folio || 0), 0) + 1 });
     // Un código sirve una sola vez: si ya lo tiene otro pedido vigente, este se queda sin el descuento.
@@ -693,6 +933,12 @@ function aplicar(a, d) {
       const n = d.codigos.filter((x) => x.folio?.startsWith(letra + '-')).reduce((m, x) => Math.max(m, parseInt(x.folio.slice(letra.length + 1), 10) || 0), 0) + 1;
       d.codigos.push({ ...c, folio: `${letra}-${String(n).padStart(3, '0')}` });
     }
+  } else if (a.t === 'cliente') {
+    guardarCliente(d, a.cliente);
+  } else if (a.t === 'borrar-cliente') {
+    if (!d.pedidos.some((p) => p.clienteId === a.id)) d.clientes = d.clientes.filter((c) => c.id !== a.id);
+  } else if (a.t === 'enlazar') {
+    enlazarClientes(d);
   } else if (a.t === 'codigo') {
     const c = d.codigos.find((x) => x.codigo === a.codigo);
     if (c) Object.assign(c, a.cambios);
@@ -791,6 +1037,8 @@ async function cargar() {
   }
   guardarLocal();
   pintar();
+  // Pedidos sin cliente (los de antes de la lista de clientes, o guardados desde una versión vieja de la página)
+  if (doc.pedidos.some((p) => !p.clienteId || !clientes().some((c) => c.id === p.clienteId))) hacer({ t: 'enlazar' });
 }
 
 // ── Pintar ──
@@ -927,11 +1175,12 @@ function pintar() {
   document.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === vista)));
   document.querySelectorAll('[data-solo-vista]').forEach((el) => (el.hidden = !el.dataset.soloVista.split(' ').includes(vista)));
   $('#resumen').hidden = vista !== 'pedidos';
-  $('h1').textContent = { pedidos: 'Mis pedidos', prioridad: 'Qué sigue', pagos: 'Lo cobrado', codigos: 'Códigos de descuento' }[vista];
+  $('h1').textContent = { pedidos: 'Mis pedidos', prioridad: 'Qué sigue', pagos: 'Lo cobrado', codigos: 'Códigos de descuento', clientes: 'Mis clientes' }[vista];
   $('#filtros').hidden = vista !== 'pedidos';
-  $('#buscar').placeholder = { pagos: 'Buscar cliente, folio o forma de pago', codigos: 'Buscar código, folio, cliente, aliado o lote' }[vista] || 'Buscar cliente, producto o folio';
+  $('#buscar').placeholder = { pagos: 'Buscar cliente, folio o forma de pago', codigos: 'Buscar código, folio, cliente, aliado o lote', clientes: 'Buscar nombre, WhatsApp, Instagram o zona' }[vista] || 'Buscar cliente, producto o folio';
   if (vista === 'pagos') { pintarPagosHistorial(); return; }
   if (vista === 'codigos') { pintarCodigos(); return; }
+  if (vista === 'clientes') { pintarClientes(); return; }
 
   const q = $('#buscar').value.trim().toLowerCase().replace(/^#/, '');
   const qNum = q.replace(/\D/g, '');
@@ -982,6 +1231,8 @@ $('#contenido').addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('select, button')) return;
+  const cli = e.target.closest('[data-cliente-fila]')?.dataset.clienteFila;
+  if (cli) { abrirCliente(cli); return; }
   const cod = e.target.closest('[data-codigo-fila]')?.dataset.codigoFila;
   if (cod) { abrirCodigo(cod); return; }
   const id = e.target.closest('[data-fila]')?.dataset.fila;
@@ -1340,7 +1591,8 @@ function conocidos() {
 }
 
 // previo: pedido armado al importar un chat (todavía sin guardar), con sus avisos para revisar
-function abrirHoja(pedido, previo = null) {
+// clienteId: pedido nuevo para un cliente que ya está en la lista (desde su ficha)
+function abrirHoja(pedido, previo = null, clienteId = null) {
   editando = pedido;
   form.reset();
   $('#aviso-hoja').hidden = true;
@@ -1355,7 +1607,12 @@ function abrirHoja(pedido, previo = null) {
   borrador = datos
     ? { estado: datos.estado || 'nuevo', via: pedido ? viaDe(pedido) : 'celular', items: copia(datos.items || []), pagos: copia(datos.pagos || []),
       descuento: datos.descuento ? { codigo: datos.descuento.codigo, pct: num(datos.descuento.pct) } : null }
-    : { estado: 'nuevo', via: 'celular', items: [{ id: nuevoId('i'), producto: '', cantidad: 1, precio: '' }], pagos: [] };
+    : { estado: 'nuevo', via: 'celular', items: [], pagos: [] };
+  // El cliente: el del pedido, el que se eligió, o (en un chat importado) el que ya tiene ese celular
+  borrador.clienteId = pedido?.clienteId || clienteId
+    || (previo?.contacto ? clienteConContacto(clientes(), contactoComoCliente('celular', previo.contacto))?.id : null) || null;
+  borrador.origen = '';
+  borrador.promos = null;
   // En la hoja el importe se recalcula y los lotes se editan como texto
   borrador.items.forEach((i) => { delete i.importe; (i.lotes || []).forEach((l) => { if (l.texto == null) l.texto = textoLote(l); }); });
   const avisos = previo?.avisos || [];
@@ -1364,13 +1621,207 @@ function abrirHoja(pedido, previo = null) {
   $('#productos-conocidos').innerHTML = [...conocidos().values()].map((c) => `<option value="${esc(c.producto)}"></option>`).join('');
   $('#codigo-entrada').value = '';
   mensajeCodigo = null;
+  if (!pedido && clienteId && clientePorId(clienteId)) {
+    form.elements.cliente.value = clientePorId(clienteId).nombre;
+    llenarContacto(clientePorId(clienteId));
+  }
   pintarEstados();
   pintarVia();
+  pintarCliente();
   pintarItems();
   pintarPagos();
   hoja.showModal();
-  if (!pedido) form.elements.cliente.focus();
+  if (!pedido && !borrador.clienteId) form.elements.cliente.focus();
 }
+
+// ── Cliente en la hoja: buscar uno que ya compró, o registrar uno nuevo ──
+function pintarCliente() {
+  const c = clientePorId(borrador.clienteId);
+  $('#cliente-elegido').hidden = !c;
+  $('#cliente-buscar').hidden = !!c;
+  if (c) {
+    const s = datosCliente(c);
+    $('#cliente-elegido').innerHTML = `<span class="avatar" aria-hidden="true">${esc(inicial(c.nombre))}</span>
+      <span><b>${esc(c.nombre)}</b><small>${esc(s.n ? `${s.n} ${s.n === 1 ? 'pedido' : 'pedidos'} · ${dinero(s.gastado)}${s.ultima ? ` · última compra ${fechaMini(s.ultima)}` : ''}` : 'Todavía sin pedidos')}</small></span>
+      <button type="button" id="cliente-cambiar">Cambiar</button>`;
+  }
+  pintarSugerencias();
+  pintarClienteNuevo();
+}
+function pintarSugerencias() {
+  const ul = $('#sugerencias');
+  const q = normNombre(form.elements.cliente.value).replace(/^@/, ''), dig = q.replace(/\D/g, '');
+  if (borrador.clienteId || q.length < 2 || document.activeElement !== form.elements.cliente) { ul.hidden = true; return; }
+  const lista = clientes().map((c) => ({ c, s: datosCliente(c) }))
+    .filter(({ c }) => normNombre(c.nombre).includes(q) || (dig.length >= 3 && diez(c.whatsapp).includes(dig)) || (q.length >= 3 && String(c.instagram || '').includes(q)))
+    .sort((a, b) => (b.s.ultima || '').localeCompare(a.s.ultima || '')).slice(0, 6);
+  ul.hidden = !lista.length;
+  ul.innerHTML = lista.map(({ c, s }) => `<li><button type="button" data-elegir-cliente="${esc(c.id)}"><b>${esc(c.nombre)}</b><small>${esc(resumenCliente(c, s))}</small></button></li>`).join('');
+}
+// Cliente nuevo: de dónde llegó y si quiere promociones. Si el contacto escrito ya es de alguien, se ofrece usarlo
+function pintarClienteNuevo() {
+  const igual = !borrador.clienteId && clienteConContacto(clientes(), contactoComoCliente(borrador.via, form.elements.contacto.value));
+  const caja = $('#cliente-existe');
+  caja.hidden = !igual;
+  if (igual) caja.innerHTML = `<span>${borrador.via === 'celular' ? 'Ese WhatsApp' : 'Ese contacto'} ya es de <b>${esc(igual.nombre)}</b> (${esc(resumenCliente(igual))}).</span><button type="button" data-elegir-cliente="${esc(igual.id)}">Es este cliente</button>`;
+  // Mientras hay sugerencias todavía puede ser alguien de la lista: el bloque de cliente nuevo sale al dejar de buscar
+  const nuevo = !borrador.clienteId && !igual && !!form.elements.cliente.value.trim() && $('#sugerencias').hidden;
+  $('#cliente-nuevo').hidden = !nuevo;
+  if (!nuevo) return;
+  $('#chips-origen').innerHTML = Object.entries(ORIGENES).map(([k, v]) => `<button type="button" class="chip" data-origen="${k}" aria-pressed="${borrador.origen === k}">${v}</button>`).join('');
+  $('#chips-promos').innerHTML = [['si', 'Sí'], ['no', 'No']].map(([k, v]) => `<button type="button" class="chip" data-promos="${k}" aria-pressed="${borrador.promos === (k === 'si')}">${v}</button>`).join('');
+}
+const valorContacto = (c, via) => (via === 'celular' ? (c.whatsapp ? celularVisible(c.whatsapp) : '') : via === 'instagram' ? (c.instagram ? '@' + c.instagram : '') : c.correo || '');
+function llenarContacto(c) {
+  borrador.via = c.whatsapp ? 'celular' : c.instagram ? 'instagram' : c.correo ? 'correo' : borrador.via;
+  form.elements.contacto.value = valorContacto(c, borrador.via);
+}
+function elegirCliente(id) {
+  const c = clientePorId(id);
+  if (!c) return;
+  borrador.clienteId = c.id;
+  form.elements.cliente.value = c.nombre;
+  if (!form.elements.contacto.value.trim()) llenarContacto(c);
+  pintarVia();
+  pintarCliente();
+  pintarWhatsapp();
+}
+form.addEventListener('click', (e) => {
+  const elegir = e.target.closest('[data-elegir-cliente]');
+  if (elegir) { elegirCliente(elegir.dataset.elegirCliente); return; }
+  if (e.target.closest('#cliente-cambiar')) {
+    borrador.clienteId = null;
+    form.elements.cliente.value = '';
+    form.elements.contacto.value = '';
+    pintarCliente();
+    pintarWhatsapp();
+    form.elements.cliente.focus();
+    return;
+  }
+  const origen = e.target.closest('[data-origen]');
+  if (origen) { borrador.origen = borrador.origen === origen.dataset.origen ? '' : origen.dataset.origen; pintarClienteNuevo(); return; }
+  const promos = e.target.closest('[data-promos]');
+  if (promos) { const v = promos.dataset.promos === 'si'; borrador.promos = borrador.promos === v ? null : v; pintarClienteNuevo(); }
+});
+form.elements.cliente.addEventListener('input', () => { pintarSugerencias(); pintarClienteNuevo(); });
+form.elements.cliente.addEventListener('focus', pintarSugerencias);
+form.elements.cliente.addEventListener('blur', () => setTimeout(() => {
+  if ($('#cliente-buscar').contains(document.activeElement)) return;
+  $('#sugerencias').hidden = true;
+  pintarClienteNuevo();
+}, 150));
+// Enter con sugerencias elige la primera (y no guarda el pedido a medias)
+form.elements.cliente.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || $('#sugerencias').hidden) return;
+  e.preventDefault();
+  const b = $('#sugerencias button');
+  if (b) elegirCliente(b.dataset.elegirCliente);
+});
+form.elements.contacto.addEventListener('input', pintarClienteNuevo);
+
+// Lo que se guarda del cliente junto con el pedido
+function clienteParaGuardar(nombreEscrito, contacto) {
+  const datos = contactoComoCliente(borrador.via, contacto);
+  const elegido = clientePorId(borrador.clienteId);
+  if (elegido) {
+    const cambios = {};
+    for (const [k, v] of Object.entries(datos)) if (v && elegido[k] !== v) cambios[k] = v;
+    return { clienteId: elegido.id, nombre: elegido.nombre, clienteAccion: Object.keys(cambios).length ? { id: elegido.id, ...cambios } : undefined };
+  }
+  const igual = clienteConContacto(clientes(), datos);
+  if (igual) return { clienteId: igual.id, nombre: igual.nombre };
+  const id = nuevoId('c');
+  return { clienteId: id, nombre: nombreEscrito, clienteAccion: { id, nombre: nombreEscrito, ...datos, origen: borrador.origen || '',
+    promos: borrador.promos ?? null, promosEl: borrador.promos ? hoyISO() : '', creado: new Date().toISOString() } };
+}
+
+// ── Selector de productos con foto ──
+const selector = $('#selector');
+function abrirSelector() {
+  $('#selector-buscar').value = '';
+  pintarSelector();
+  selector.showModal();
+}
+const cuantosEnBorrador = (nombre) => borrador.items.filter((i) => normNombre(i.producto) === normNombre(nombre)).reduce((s, i) => s + cantidadDe(i), 0);
+function tarjetaProducto(nombre, precio, packs) {
+  const n = cuantosEnBorrador(nombre);
+  const extra = (packs || []).map(([q, pr]) => `${q} por ${dinero(pr)}`).join(' · ');
+  return `<button type="button" class="prod" data-prod="${esc(nombre)}" aria-pressed="${n > 0}" aria-label="${esc(`${nombre}${n ? `, ${n} en el pedido` : ''}`)}">
+    ${fotoHtml(nombre, 'prod__foto')}
+    <span class="prod__nombre">${esc(nombre)}</span>
+    <span class="prod__precio">${precio !== '' && precio != null ? dinero(num(precio)) : 'Precio a cotizar'}${extra ? ` · ${extra}` : ''}</span>
+    ${n ? `<span class="prod__cuantos" aria-hidden="true">×${n}</span>` : ''}</button>`;
+}
+function pintarSelector() {
+  const q = normNombre($('#selector-buscar').value);
+  const pasa = (nombre) => !q || normNombre(nombre).includes(q);
+  // Lo vendido (sin cancelados), para "Lo que más vendes" y los productos que no están en el catálogo
+  const vendidos = new Map();
+  doc.pedidos.filter((p) => p.estado !== 'cancelado').forEach((p) => (p.items || [])
+    .filter((i) => seHace(i) && i.producto).forEach((i) => vendidos.set(i.producto, (vendidos.get(i.producto) || 0) + cantidadDe(i))));
+  const mapa = conocidos();
+  const precioDe = (nombre) => prodDe(nombre)?.u ?? mapa.get(nombre.toLowerCase())?.precio ?? '';
+  const secciones = [];
+  if (!q) {
+    const top = [...vendidos].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n]) => n);
+    if (top.length) secciones.push(['Lo que más vendes', top.map((n) => tarjetaProducto(n, precioDe(n), prodDe(n)?.packs))]);
+  }
+  (window.CATALOGO_PRISMATIX || []).forEach((g) => {
+    const items = g.items.filter((x) => pasa(x.n));
+    if (items.length) secciones.push([g.grupo, items.map((x) => tarjetaProducto(x.n, x.u, x.packs))]);
+  });
+  const vistos = new Set();
+  const otros = [...vendidos.keys()].filter((n) => !prodDe(n) && pasa(n) && !vistos.has(normNombre(n)) && vistos.add(normNombre(n)));
+  if (otros.length) secciones.push(['Otros que has vendido', otros.map((n) => tarjetaProducto(n, precioDe(n)))]);
+  const escrito = $('#selector-buscar').value.trim();
+  $('#selector-lista').innerHTML = secciones.map(([t, tarjetas]) => `<section><h3>${esc(t)}</h3><div class="prods">${tarjetas.join('')}</div></section>`).join('')
+    + `<section>${secciones.length ? '<h3>¿No está?</h3>' : '<p class="vacio" style="margin:8px 0">No está en el catálogo.</p>'}<div class="prods">
+      <button type="button" class="prod prod--otro" data-prod-otro><b>+ ${escrito && !secciones.length ? `Agregar «${esc(escrito)}»` : 'Otro producto'}</b><small style="color:var(--suave)">Escribes el nombre y el precio</small></button></div></section>`;
+  const piezasN = borrador.items.filter((i) => i.producto.trim()).reduce((s, i) => s + cantidadDe(i), 0);
+  $('#selector-listo').textContent = piezasN ? `Listo · ${piezasN} ${piezasN === 1 ? 'pieza' : 'piezas'}` : 'Listo';
+}
+// Tocar un producto lo agrega; tocarlo otra vez suma una pieza
+function agregarProducto(nombre) {
+  const precio = prodDe(nombre)?.u ?? conocidos().get(nombre.toLowerCase())?.precio ?? '';
+  const ya = borrador.items.find((i) => normNombre(i.producto) === normNombre(nombre) && !(i.lotes || []).length);
+  if (ya) { ya.cantidad = cantidadDe(ya) + 1; delete ya.importe; }
+  else borrador.items.push({ id: nuevoId('i'), producto: nombre, cantidad: 1, precio });
+  pintarItems();
+  pintarSelector();
+}
+$('#selector-lista').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-prod]');
+  if (b) { agregarProducto(b.dataset.prod); return; }
+  if (!e.target.closest('[data-prod-otro]')) return;
+  const t = $('#selector-buscar').value.trim();
+  selector.close();
+  borrador.items.push({ id: nuevoId('i'), producto: t, cantidad: 1, precio: '' });
+  pintarItems();
+  const campos = $('#items').querySelectorAll('[data-campo="producto"]');
+  campos[campos.length - 1]?.focus();
+});
+$('#selector-buscar').addEventListener('input', pintarSelector);
+selector.querySelectorAll('[data-cerrar-selector]').forEach((b) => b.addEventListener('click', () => selector.close()));
+selector.addEventListener('click', (e) => { if (e.target === selector) selector.close(); });
+
+// ── Plazo en la hoja: con el anticipo (o si fuera hoy), la meta y el límite ──
+function pintarPlazoHoja() {
+  const el = $('#plazo-hoja');
+  if (!borrador || !['nuevo', 'proceso'].includes(borrador.estado)) { el.innerHTML = ''; return; }
+  const inicio = fechaAnticipo(borrador);
+  const desde = inicio || hoyISO();
+  const meta = sumarHabiles(desde, PLAZO_META), limite = sumarHabiles(desde, PLAZO_LIMITE);
+  el.innerHTML = `<span>${inicio ? 'Plazo' : 'Si el anticipo es hoy'}: meta ${esc(fechaCorta(meta))} · límite ${esc(fechaCorta(limite))}</span>`
+    + (form.elements.entrega.value !== limite ? `<button type="button" data-entrega="${limite}">Entregar en el límite</button>` : '');
+}
+$('#plazo-hoja').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-entrega]');
+  if (!b) return;
+  form.elements.entrega.value = b.dataset.entrega;
+  pintarPlazoHoja();
+  pintarWhatsapp();
+});
+form.elements.entrega.addEventListener('input', pintarPlazoHoja);
 
 function pintarEstados() {
   $('#chips-estado').innerHTML = Object.entries(ESTADOS)
@@ -1393,20 +1844,29 @@ function ejemploDetalle(i) {
   return 'Ej. 5 rojas y 4 verdes, con bombones';
 }
 function pintarItems() {
-  $('#items').innerHTML = borrador.items.map((i, n) => `
+  const vacio = !borrador.items.length;
+  $('#agregar-item').hidden = vacio;
+  $('#items').innerHTML = vacio
+    ? `<button type="button" class="elegir-productos" data-abrir-selector>Elegir productos<small>Con foto y precio del catálogo</small></button>`
+    : borrador.items.map((i, n) => `
     <div class="renglon" data-item="${esc(i.id)}">
-      <label class="campo campo--ancho"><span style="padding-right:40px">Producto${borrador.items.length > 1 ? ` ${n + 1}` : ''}</span>
-        <input data-campo="producto" value="${esc(i.producto)}" list="productos-conocidos" autocomplete="off" placeholder="Ej. Tu mascota en miniatura"></label>
-      <button type="button" class="quitar" data-quitar-item="${esc(i.id)}" aria-label="Quitar producto"${borrador.items.length < 2 ? ' hidden' : ''}>×</button>
-      <label class="campo"><span>Cantidad${piezasLotes(i) ? ' <small>(los nombres)</small>' : ''}</span>
-        <input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}"${piezasLotes(i) ? ' readonly' : ''}></label>
+      <div class="renglon__cabeza">${fotoHtml(i.producto, 'renglon__foto')}
+        ${prodDe(i.producto)
+          // Del catálogo: el nombre completo como texto (para cambiarlo, se quita y se elige otro)
+          ? `<p class="renglon__prod"><small>Producto${borrador.items.length > 1 ? ` ${n + 1}` : ''}</small><b>${esc(i.producto)}</b></p>`
+          : `<label class="campo"><span>Producto${borrador.items.length > 1 ? ` ${n + 1}` : ''}</span>
+          <input data-campo="producto" value="${esc(i.producto)}" list="productos-conocidos" autocomplete="off" placeholder="Nombre del producto"></label>`}</div>
+      <button type="button" class="quitar" data-quitar-item="${esc(i.id)}" aria-label="Quitar ${esc(i.producto || 'producto')}">×</button>
+      <div class="campo"><span id="cant-${esc(i.id)}">Cantidad${piezasLotes(i) ? ' <small>(los nombres)</small>' : ''}</span>
+        ${piezasLotes(i) ? `<input data-campo="cantidad" type="number" value="${esc(i.cantidad)}" readonly aria-labelledby="cant-${esc(i.id)}">`
+        : `<div class="paso"><button type="button" data-paso="-1" aria-label="Una pieza menos">−</button><input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}" aria-labelledby="cant-${esc(i.id)}"><button type="button" data-paso="1" aria-label="Una pieza más">+</button></div>`}</div>
       <label class="campo"><span>Precio c/u</span>
         <input data-campo="precio" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.precio)}" placeholder="$"></label>
-      <div class="campo campo--ancho"><span><label for="hechas-${esc(i.id)}">Ya hechas</label> <small data-de-hechas>(de ${cantidadDe(i)})</small></span>
+      ${editando ? `<div class="campo campo--ancho"><span><label for="hechas-${esc(i.id)}">Ya hechas</label> <small data-de-hechas>(de ${cantidadDe(i)})</small></span>
         <div class="hechas-fila">
           <input id="hechas-${esc(i.id)}" data-campo="hechas" type="number" inputmode="numeric" min="0" max="${cantidadDe(i)}" step="1" value="${hechasDe(i) || ''}" placeholder="0">
           <button type="button" class="chip" data-todas="${esc(i.id)}">Todas</button>
-        </div></div>
+        </div></div>` : ''}
       <label class="campo campo--ancho"><span>Personalización <small>(opcional · sale en el mensaje al cliente)</small></span>
         <textarea data-campo="detalle" rows="2" placeholder="${esc(ejemploDetalle(i))}">${esc(i.detalle || '')}</textarea>
         ${prodDe(i.producto)?.nota ? `<small>${esc(prodDe(i.producto).nota)}</small>` : ''}</label>
@@ -1497,7 +1957,8 @@ function validarCodigo(texto) {
   const avisos = [];
   if (c.tipo === 'aliado') {
     const yo = { cliente: form.elements.cliente.value, via: borrador.via, contacto: form.elements.contacto.value };
-    const antes = doc.pedidos.filter((p) => p.id !== editando?.id && p.estado !== 'cancelado' && mismoCliente(p, yo));
+    const antes = doc.pedidos.filter((p) => p.id !== editando?.id && p.estado !== 'cancelado'
+      && (borrador.clienteId ? p.clienteId === borrador.clienteId : mismoCliente(p, yo)));
     if (antes.length) avisos.push(`Este código es para la primera compra y ${yo.cliente.trim() || 'este cliente'} ya tiene ${antes.length === 1 ? 'el pedido' : 'los pedidos'} ${antes.map((p) => `#${p.folio}`).join(', ')}.`);
   }
   return { c, avisos };
@@ -1560,6 +2021,14 @@ function pintarTotales() {
   const liquidar = $('#liquidar');
   liquidar.hidden = !(r > 0 && pg > 0);
   liquidar.textContent = `Liquidar ${dinero(r)}`;
+  // Anticipo sugerido (reglas del catálogo): 70 % si lleva algo personalizado, 50 % si no
+  const pct = borrador.items.some((i) => prodDe(i.producto)?.per || (i.lotes || []).length) ? 70 : 50;
+  const sugerido = Math.ceil((t * pct) / 100);
+  const anticipo = $('#anticipo');
+  anticipo.hidden = !(t > 0 && pg === 0);
+  anticipo.textContent = `+ Anticipo ${pct} % · ${dinero(sugerido)}`;
+  anticipo.dataset.monto = sugerido;
+  pintarPlazoHoja();
   pintarWhatsapp();
 }
 
@@ -1656,6 +2125,19 @@ $('#items').addEventListener('change', (e) => {
   if (e.target.dataset.campo === 'producto') pintarItems();
 });
 $('#items').addEventListener('click', (e) => {
+  if (e.target.closest('[data-abrir-selector]')) { abrirSelector(); return; }
+  const paso = e.target.closest('[data-paso]');
+  if (paso) {
+    const el = paso.closest('[data-item]');
+    const i = borrador.items.find((x) => x.id === el.dataset.item);
+    i.cantidad = Math.max(1, cantidadDe(i) + Number(paso.dataset.paso));
+    delete i.importe;
+    el.querySelector('[data-campo="cantidad"]').value = i.cantidad;
+    const de = el.querySelector('[data-de-hechas]');
+    if (de) { de.textContent = `(de ${cantidadDe(i)})`; el.querySelector('[data-campo="hechas"]').max = cantidadDe(i); }
+    pintarTotales();
+    return;
+  }
   const todas = e.target.closest('[data-todas]');
   if (todas) {
     const el = todas.closest('[data-item]');
@@ -1695,11 +2177,7 @@ $('#pagos').addEventListener('click', (e) => {
   borrador.pagos = borrador.pagos.filter((x) => x.id !== id);
   pintarPagos();
 });
-$('#agregar-item').addEventListener('click', () => {
-  borrador.items.push({ id: nuevoId('i'), producto: '', cantidad: 1, precio: '' });
-  pintarItems();
-  $('#items').lastElementChild.querySelector('input').focus();
-});
+$('#agregar-item').addEventListener('click', abrirSelector);
 function agregarPago(monto = '') {
   borrador.pagos.push({ id: nuevoId('g'), fecha: hoyISO(), monto, metodo: borrador.pagos.at(-1)?.metodo || 'efectivo' });
   pintarPagos();
@@ -1709,6 +2187,7 @@ $('#agregar-pago').addEventListener('click', () => {
   $('#pagos').lastElementChild.querySelector('[data-campo="monto"]').focus();
 });
 $('#liquidar').addEventListener('click', () => agregarPago(resta(borrador)));
+$('#anticipo').addEventListener('click', (e) => agregarPago(Number(e.currentTarget.dataset.monto)));
 $('#chips-estado').addEventListener('click', (e) => {
   const b = e.target.closest('[data-estado]');
   if (!b) return;
@@ -1720,8 +2199,10 @@ $('#chips-via').addEventListener('click', (e) => {
   const b = e.target.closest('[data-via]');
   if (!b || b.dataset.via === borrador.via) return;
   borrador.via = b.dataset.via;
-  form.elements.contacto.value = '';
+  const c = clientePorId(borrador.clienteId);
+  form.elements.contacto.value = c ? valorContacto(c, borrador.via) : '';
   pintarVia();
+  pintarClienteNuevo();
   pintarWhatsapp();
   form.elements.contacto.focus();
 });
@@ -1777,13 +2258,16 @@ form.addEventListener('submit', (e) => {
     $('#codigo-entrada').focus();
     return;
   }
+  const contacto = borrador.via === 'celular' ? String(form.elements.contacto.value).replace(/[^\d+]/g, '')
+    : borrador.via === 'instagram' ? usuarioIg(form.elements.contacto.value)
+    : form.elements.contacto.value.trim();
+  const { clienteId, nombre, clienteAccion } = clienteParaGuardar(cliente, contacto);
   const item = {
     id: editando?.id || nuevoId(),
-    cliente,
+    cliente: nombre,
+    clienteId,
     via: borrador.via,
-    contacto: borrador.via === 'celular' ? String(form.elements.contacto.value).replace(/[^\d+]/g, '')
-      : borrador.via === 'instagram' ? usuarioIg(form.elements.contacto.value)
-      : form.elements.contacto.value.trim(),
+    contacto,
     items,
     descuento,
     pagos,
@@ -1801,7 +2285,7 @@ form.addEventListener('submit', (e) => {
   const hechasAntes = (x) => (editando?.items || []).find((y) => y.id === x.id)?.hechas || 0;
   if (item.items.some((x) => (x.hechas || 0) !== hechasAntes(x))) item.estado = estadoPorHechas(item);
   if (item.estado === 'entregado') item.entregadoEl = editando?.entregadoEl || hoyISO();
-  hacer({ t: 'guardar', id: item.id, item });
+  hacer({ t: 'guardar', id: item.id, item, cliente: clienteAccion });
   hoja.close();
 });
 $('#borrar').addEventListener('click', () => {
@@ -1884,6 +2368,167 @@ function exportar() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// ── Vista Clientes ──
+const FILTROS_CLIENTES = {
+  todos: ['Todos', () => true],
+  recurrentes: ['Volvieron a comprar', (c, s) => s.n >= 2],
+  promos: ['Aceptan promociones', (c) => c.promos === true],
+  dormidos: ['Sin comprar hace 2+ meses', (c, s) => s.dias != null && s.dias >= 60],
+  cumple: ['Cumplen este mes', (c) => !!c.cumple && c.cumple.slice(0, 2) === hoyISO().slice(5, 7)],
+  preguntar: ['Falta preguntar promociones', (c) => c.promos == null],
+  sinpedido: ['Sin pedidos', (c, s) => s.n === 0],
+};
+let filtroClientes = 'todos';
+let clientesVisibles = [];
+function pintarClientes() {
+  const todos = clientes().map((c) => ({ c, s: datosCliente(c) }));
+  const q = normNombre($('#buscar').value).replace(/^@/, ''), dig = q.replace(/\D/g, '');
+  const coincide = ({ c }) => !q || [c.nombre, c.instagram, c.correo, c.zona, c.nota].some((x) => normNombre(x).includes(q))
+    || (dig.length >= 3 && diez(c.whatsapp).includes(dig));
+  const lista = todos.filter((x) => (q || FILTROS_CLIENTES[filtroClientes][1](x.c, x.s)) && coincide(x))
+    .sort((a, b) => (b.s.ultima || String(b.c.creado || '').slice(0, 10)).localeCompare(a.s.ultima || String(a.c.creado || '').slice(0, 10)));
+  clientesVisibles = lista;
+  const compraron = todos.filter((x) => x.s.n > 0);
+  const recurrentes = compraron.filter((x) => x.s.n >= 2).length;
+  const promos = todos.filter((x) => x.c.promos === true).length;
+  const promedio = compraron.length ? compraron.reduce((s, x) => s + x.s.gastado, 0) / compraron.length : 0;
+  const filtros = Object.entries(FILTROS_CLIENTES)
+    .filter(([k, [, f]]) => k === 'todos' || k === filtroClientes || todos.some((x) => f(x.c, x.s)))
+    .map(([k, [nombre, f]]) => `<button type="button" class="filtro" data-filtro-cliente="${k}" aria-pressed="${filtroClientes === k}">${nombre} <small>${todos.filter((x) => f(x.c, x.s)).length}</small></button>`).join('');
+  $('#contenido').innerHTML = `
+    <ul class="cobros" aria-label="Resumen de los clientes">
+      <li class="cobros__total"><strong>${todos.length}</strong><span>${todos.length === 1 ? 'cliente' : 'clientes'}${compraron.length !== todos.length ? ` · ${compraron.length} con compras` : ''}</span></li>
+      <li><strong>${recurrentes}</strong><span>${recurrentes === 1 ? 'volvió' : 'volvieron'} a comprar${compraron.length ? ` (${Math.round((recurrentes / compraron.length) * 100)} %)` : ''}</span></li>
+      <li><strong>${promos}</strong><span>${promos === 1 ? 'acepta' : 'aceptan'} promociones</span></li>
+      <li><strong>${dinero(Math.round(promedio))}</strong><span>gasta cada cliente (promedio)</span></li>
+    </ul>
+    <div class="codigos-cabeza">${lista.length ? `<button type="button" class="boton-texto" id="exportar-clientes">Descargar ${lista.length === todos.length ? 'todos' : `estos ${lista.length}`} para Excel (.csv)</button>` : ''}</div>
+    <div class="filtros" role="group" aria-label="Filtrar clientes" style="margin-top:12px">${filtros}</div>
+    ${!todos.length ? '<p class="vacio">Todavía no hay clientes. Se agregan solos al registrar un pedido.</p>'
+    : !lista.length ? '<p class="vacio">Ningún cliente coincide.</p>'
+    : `<div class="tabla-caja"><table class="tabla tabla--clientes">
+      <thead><tr><th scope="col" class="col-cliente">Cliente</th><th scope="col">Pedidos</th><th scope="col">Total</th><th scope="col">Última compra</th><th scope="col">Cliente desde</th><th scope="col">Cómo llegó</th><th scope="col">Promociones</th><th scope="col">Lo que compra</th></tr></thead>
+      <tbody>${lista.map(({ c, s }) => `<tr data-cliente-fila="${esc(c.id)}">
+        <td class="col-cliente"><button type="button" class="fila-cliente" data-editar-cliente="${esc(c.id)}"><small>${esc(contactoCorto(c))}</small>${esc(c.nombre)}</button></td>
+        <td>${s.n}</td>
+        <td style="white-space:nowrap">${dinero(s.gastado)}</td>
+        <td class="fecha-celda">${s.ultima ? `${esc(fechaCorta(s.ultima))}<span class="celda-ok" style="display:block;font-size:0.78rem">${s.dias ? `hace ${s.dias} ${s.dias === 1 ? 'día' : 'días'}` : 'hoy'}</span>` : '—'}</td>
+        <td class="fecha-celda">${s.primera ? esc(fechaCorta(s.primera)) : c.creado ? esc(fechaCorta(String(c.creado).slice(0, 10))) : '—'}</td>
+        <td>${c.origen ? esc(ORIGENES[c.origen] || c.origen) : '<span class="celda-ok">—</span>'}</td>
+        <td>${c.promos === true ? '<span class="promos-si">Sí</span>' : c.promos === false ? 'No' : '<span class="celda-ok">Sin preguntar</span>'}</td>
+        <td>${esc(s.productos.slice(0, 2).join(', '))}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <p class="tabla-ayuda">Desliza la tabla de lado para ver el resto. Toca un cliente para ver sus pedidos o completar sus datos.</p>`}`;
+}
+function exportarClientes() {
+  const filas = [['NOMBRE', 'WHATSAPP', 'INSTAGRAM', 'CORREO', 'CUMPLEAÑOS', 'ZONA', 'CÓMO NOS CONOCIÓ', 'ACEPTA PROMOCIONES', 'ACEPTÓ EL', 'CLIENTE DESDE', 'PEDIDOS', 'TOTAL', 'PROMEDIO POR PEDIDO', 'ÚLTIMA COMPRA', 'DÍAS SIN COMPRAR', 'LO QUE COMPRA', 'NOTA']];
+  clientesVisibles.forEach(({ c, s }) => filas.push([c.nombre, c.whatsapp ? celularWa(c.whatsapp) : '', c.instagram ? '@' + c.instagram : '', c.correo || '',
+    cumpleTexto(c.cumple), c.zona || '', ORIGENES[c.origen] || '', c.promos === true ? 'Sí' : c.promos === false ? 'No' : 'Sin preguntar', c.promosEl || '',
+    s.primera || String(c.creado || '').slice(0, 10), s.n, s.gastado, Math.round(s.promedio), s.ultima, s.dias ?? '', s.productos.join(', '), c.nota || '']));
+  const csv = filas.map((r) => r.map((x) => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `clientes-${hoyISO()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ── Ficha del cliente ──
+const clienteHoja = $('#cliente-hoja');
+const clienteForm = $('#cliente-form');
+let clienteEditando = null;
+let clienteBorrador = null;   // { origen, promos }
+clienteForm.elements.cumpleDia.insertAdjacentHTML('beforeend', Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}">${k + 1}</option>`).join(''));
+clienteForm.elements.cumpleMes.insertAdjacentHTML('beforeend', MESES_LARGOS.map((m, k) => `<option value="${String(k + 1).padStart(2, '0')}">${m}</option>`).join(''));
+function pintarChipsCliente() {
+  $('#c-chips-origen').innerHTML = Object.entries(ORIGENES).map(([k, v]) => `<button type="button" class="chip" data-c-origen="${k}" aria-pressed="${clienteBorrador.origen === k}">${v}</button>`).join('');
+  $('#c-chips-promos').innerHTML = [['si', 'Sí', true], ['no', 'No', false], ['nd', 'Sin preguntar', null]]
+    .map(([k, v, val]) => `<button type="button" class="chip" data-c-promos="${k}" aria-pressed="${clienteBorrador.promos === val}">${v}</button>`).join('');
+  $('#c-promos-el').textContent = clienteBorrador.promos === true && clienteEditando?.promos === true && clienteEditando.promosEl ? `Aceptó el ${fechaCorta(clienteEditando.promosEl)}` : '';
+}
+function abrirCliente(id) {
+  const c = clientePorId(id);
+  clienteEditando = c;
+  clienteBorrador = { origen: c?.origen || '', promos: c?.promos ?? null };
+  clienteForm.reset();
+  $('#aviso-cliente').hidden = true;
+  $('#cliente-hoja-titulo').textContent = c ? c.nombre : 'Nuevo cliente';
+  const f = clienteForm.elements;
+  f.nombre.value = c?.nombre || '';
+  f.whatsapp.value = c?.whatsapp ? celularVisible(c.whatsapp) : '';
+  f.instagram.value = c?.instagram ? '@' + c.instagram : '';
+  f.correo.value = c?.correo || '';
+  f.zona.value = c?.zona || '';
+  f.nota.value = c?.nota || '';
+  const [m, d] = String(c?.cumple || '').split('-');
+  f.cumpleMes.value = m || '';
+  f.cumpleDia.value = d ? String(Number(d)) : '';
+  pintarChipsCliente();
+  const s = c ? datosCliente(c) : null;
+  $('#cliente-ficha').hidden = !s?.n;
+  if (s?.n) {
+    $('#cliente-ficha').innerHTML = [['Pedidos', s.n], ['Total', dinero(s.gastado)], ['Promedio por pedido', dinero(Math.round(s.promedio))],
+      ['Última compra', `${fechaCorta(s.ultima)}${s.dias ? ` · hace ${s.dias} ${s.dias === 1 ? 'día' : 'días'}` : ' · hoy'}`],
+      ['Cliente desde', fechaCorta(s.primera)], ['Lo que más compra', s.productos.slice(0, 2).join(', ') || '—']]
+      .map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('');
+  }
+  const ps = c ? pedidosDeCliente(c.id).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.folio || 0) - (a.folio || 0)) : [];
+  $('#cliente-historial-caja').hidden = !ps.length;
+  $('#cliente-historial').innerHTML = ps.map((p) => `<li><button type="button" data-pedido-cliente="${esc(p.id)}">
+    <span>#${p.folio} · ${esc(fechaCorta(p.fecha || hoyISO()))}</span><b>${dinero(total(p))}</b>
+    <small>${esc(ESTADOS[p.estado] || p.estado)} · ${esc(productosTexto(p))}</small></button></li>`).join('');
+  $('#cliente-borrar').hidden = !c || ps.length > 0;
+  $('#cliente-pedido').hidden = !c;
+  const wa = c?.whatsapp ? celularWa(c.whatsapp) : '';
+  $('#cliente-whatsapp').hidden = !wa;
+  if (wa) $('#cliente-whatsapp').href = `https://wa.me/${wa}`;
+  clienteHoja.showModal();
+  if (!c) f.nombre.focus();
+}
+function avisarCliente(texto) {
+  $('#aviso-cliente').hidden = !texto;
+  $('#aviso-cliente').textContent = texto;
+  if (texto) $('#aviso-cliente').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+clienteForm.addEventListener('click', (e) => {
+  const origen = e.target.closest('[data-c-origen]');
+  if (origen) { clienteBorrador.origen = clienteBorrador.origen === origen.dataset.cOrigen ? '' : origen.dataset.cOrigen; pintarChipsCliente(); return; }
+  const promos = e.target.closest('[data-c-promos]');
+  if (promos) { clienteBorrador.promos = { si: true, no: false, nd: null }[promos.dataset.cPromos]; pintarChipsCliente(); return; }
+  const ped = e.target.closest('[data-pedido-cliente]');
+  if (ped) { clienteHoja.close(); abrirHoja(doc.pedidos.find((p) => p.id === ped.dataset.pedidoCliente)); }
+});
+clienteForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = clienteForm.elements;
+  const nombre = f.nombre.value.trim().replace(/\s+/g, ' ');
+  const whatsapp = diez(f.whatsapp.value);
+  const instagram = f.instagram.value.trim() ? usuarioIg(f.instagram.value) : '';
+  const correo = f.correo.value.trim();
+  if (!nombre) { avisarCliente('Falta el nombre.'); f.nombre.focus(); return; }
+  if (f.whatsapp.value.trim() && f.whatsapp.value.replace(/\D/g, '').length < 10) { avisarCliente('El WhatsApp lleva 10 dígitos.'); f.whatsapp.focus(); return; }
+  if (f.instagram.value.trim() && !instagram) { avisarCliente('Revisa el usuario de Instagram: solo letras, números, puntos y guiones bajos.'); f.instagram.focus(); return; }
+  if (correo && !correoValido(correo)) { avisarCliente('Revisa el correo: no parece válido.'); f.correo.focus(); return; }
+  const otro = clienteConContacto(clientes().filter((x) => x.id !== clienteEditando?.id), { whatsapp, instagram, correo });
+  if (otro) { avisarCliente(`Ese contacto ya es de ${otro.nombre}. Búscalo en la lista para no repetirlo.`); return; }
+  const promosEl = clienteBorrador.promos !== true ? '' : clienteEditando?.promos === true && clienteEditando.promosEl ? clienteEditando.promosEl : hoyISO();
+  const cliente = { id: clienteEditando?.id || nuevoId('c'), nombre, whatsapp, instagram, correo,
+    cumple: f.cumpleMes.value && f.cumpleDia.value ? `${f.cumpleMes.value}-${String(f.cumpleDia.value).padStart(2, '0')}` : '',
+    zona: f.zona.value.trim(), origen: clienteBorrador.origen, promos: clienteBorrador.promos, promosEl, nota: f.nota.value.trim(),
+    creado: clienteEditando?.creado || new Date().toISOString() };
+  hacer({ t: 'cliente', cliente });
+  clienteHoja.close();
+});
+$('#cliente-pedido').addEventListener('click', () => { const id = clienteEditando?.id; clienteHoja.close(); abrirHoja(null, null, id); });
+$('#cliente-borrar').addEventListener('click', () => {
+  if (!clienteEditando || !confirm(`¿Eliminar a ${clienteEditando.nombre} de tus clientes?`)) return;
+  hacer({ t: 'borrar-cliente', id: clienteEditando.id });
+  clienteHoja.close();
+});
+clienteHoja.querySelectorAll('[data-cerrar-cliente]').forEach((b) => b.addEventListener('click', () => clienteHoja.close()));
+clienteHoja.addEventListener('click', (e) => { if (e.target === clienteHoja) clienteHoja.close(); });
+
 // ── Eventos de la página ──
 $('#agregar').addEventListener('click', () => abrirHoja(null));
 $('#exportar').addEventListener('click', exportar);
@@ -1907,13 +2552,17 @@ document.addEventListener('click', (e) => {
   else if (el.dataset.editarCodigo) abrirCodigo(el.dataset.editarCodigo);
   else if (el.id === 'generar-codigos') abrirGenerar();
   else if (el.id === 'exportar-codigos') exportarCodigos();
+  else if (el.dataset.filtroCliente) { filtroClientes = el.dataset.filtroCliente; pintar(); }
+  else if (el.dataset.editarCliente) abrirCliente(el.dataset.editarCliente);
+  else if (el.id === 'nuevo-cliente') abrirCliente(null);
+  else if (el.id === 'exportar-clientes') exportarClientes();
 });
 
 // Para pruebas automáticas
-window.pedidos = { importarChat, abrirHoja, get borrador() { return borrador; }, todosLosPagos, get doc() { return doc; }, get pendientes() { return pendientes; }, get modo() { return modo; }, total, pagado, resta, celularWa, usuarioIg };
+window.pedidos = { importarChat, abrirHoja, abrirCliente, abrirSelector, agregarProducto, get clientes() { return clientes(); }, get borrador() { return borrador; }, todosLosPagos, get doc() { return doc; }, get pendientes() { return pendientes; }, get modo() { return modo; }, total, pagado, resta, celularWa, usuarioIg };
 
 // La vista va en la URL (#pagos, #codigos), para que recargar o volver con Atrás no regrese siempre a Pedidos
-const VISTAS = ['pedidos', 'prioridad', 'pagos', 'codigos'];
+const VISTAS = ['pedidos', 'prioridad', 'pagos', 'codigos', 'clientes'];
 function cambiarVista(v, historial = true) {
   if (!VISTAS.includes(v)) v = 'pedidos';
   if (v === vista && historial) return;
