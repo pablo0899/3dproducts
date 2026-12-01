@@ -67,3 +67,51 @@ function estadoPorHechas(p) {
   if (!faltan(p)) return 'listo';
   return (p.items || []).some((x) => seHace(x) && hechasDe(x) > 0) || p.estado === 'listo' ? 'proceso' : p.estado;
 }
+
+// ── Tiempo y material de impresión (se anotan en Agenda → Tiempos, en `doc.agenda.tiempos`) ──
+// tiempos { <producto sin acentos en minúsculas>: { porPlaca, min, g } }: piezas por placa, minutos y gramos de la placa llena
+const claveProducto = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+const tiempoValido = (t) => !!t && num(t.porPlaca) >= 1 && num(t.min) >= 1;
+// Cuánto lleva imprimir `piezas` de un producto: placas llenas + la última con su parte del tiempo y del material
+function impresionDe(t, piezas) {
+  if (!tiempoValido(t) || piezas <= 0) return { placas: 0, min: 0, g: 0 };
+  const porPlaca = Math.round(num(t.porPlaca)), min = Math.round(num(t.min)), g = num(t.g);
+  const llenas = Math.floor(piezas / porPlaca), resto = piezas % porPlaca;
+  return {
+    placas: llenas + (resto ? 1 : 0),
+    min: llenas * min + (resto ? Math.max(10, Math.round((min * resto) / porPlaca)) : 0),
+    g: (g * piezas) / porPlaca,
+  };
+}
+// El tiempo de un producto de un pedido: el propio del pedido (Agenda → "Solo para este pedido") o el del producto.
+// El material es por pieza, así que con otro acomodo en la placa se recalcula: gramos de la placa ÷ piezas × piezas nuevas
+function tiempoPara(d, p, i) {
+  const tiempos = d.agenda?.tiempos || {}, ajustes = d.agenda?.ajustes || {};
+  const t = tiempos[claveProducto(i.producto)], propio = ajustes[`${p.id}/${i.id}`];
+  if (tiempoValido(propio)) {
+    const g = tiempoValido(t) && num(t.g) ? (num(t.g) / num(t.porPlaca)) * num(propio.porPlaca) : 0;
+    return { porPlaca: num(propio.porPlaca), min: num(propio.min), g, origen: 'pedido' };
+  }
+  return tiempoValido(t) ? { porPlaca: num(t.porPlaca), min: num(t.min), g: num(t.g), origen: 'producto' } : null;
+}
+// Lo que falta imprimir de un pedido: minutos, gramos, placas y los productos que no tienen tiempo o material anotado
+function impresionPedido(d, p) {
+  const r = { min: 0, g: 0, placas: 0, piezas: 0, sinTiempo: [], sinMaterial: [] };
+  (p.items || []).forEach((i) => {
+    const quedan = faltanDe(i);
+    if (!quedan) return;
+    const t = tiempoPara(d, p, i);
+    r.piezas += quedan;
+    if (!t) { r.sinTiempo.push(i.producto); return; }
+    const x = impresionDe(t, quedan);
+    r.min += x.min; r.g += x.g; r.placas += x.placas;
+    if (!t.g) r.sinMaterial.push(i.producto);
+  });
+  return r;
+}
+function duracionTxt(min) {
+  min = Math.max(0, Math.round(min));
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}
+const gramosTxt = (g) => (g >= 1000 ? `${(g / 1000).toLocaleString('es-MX', { maximumFractionDigits: 2 })} kg` : `${Math.round(g)} g`);

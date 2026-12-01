@@ -122,6 +122,9 @@
   .codigo-aviso--error { background: var(--tinte); color: var(--berry-texto); font-weight: 500; }
   .subtotal-linea { margin: 0 0 -6px; color: var(--suave); font-size: 0.85rem; text-align: center; font-variant-numeric: tabular-nums; }
   .subtotal-linea b { color: var(--berry-texto); }
+  .impresion-linea { margin: 0; }
+  .impresion-linea b { color: var(--ciruela); }
+  .impresion-linea a { color: var(--berry-texto); font-weight: 600; }
   .casilla { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.9rem; }
   .casilla input { width: 20px; height: 20px; accent-color: var(--ciruela); }
   @media (min-width: 900px) { .tabla-ayuda { display: none; } }
@@ -492,6 +495,7 @@
       </div>
     </div>
 
+    <p class="subtotal-linea impresion-linea" id="t-impresion" hidden></p>
     <p class="subtotal-linea" id="t-descuento" hidden></p>
     <dl class="totales" aria-live="polite">
       <div><dt>Total</dt><dd id="t-total">$0</dd></div>
@@ -648,7 +652,7 @@
 
 <script src="catalogo.js?v=20261128c"></script>
 <script src="chat.js?v=20261128c"></script>
-<script src="pedidos-comun.js?v=20261201"></script>
+<script src="pedidos-comun.js?v=20261201b"></script>
 <script>
 'use strict';
 // Seguimiento de pedidos: cliente, contacto (celular, Instagram o correo), productos con cantidad y precio, pagos (el primero es el
@@ -2002,6 +2006,17 @@ $('#codigo-aplicado').addEventListener('click', (e) => {
 });
 
 function pintarTotales() {
+  // Lo que falta imprimir de este pedido, con los tiempos y gramos de Agenda → Tiempos
+  const imp = doc ? impresionPedido(doc, borrador) : null;
+  $('#t-impresion').hidden = !imp?.piezas;
+  if (imp?.piezas) {
+    const partes = [];
+    if (imp.min) partes.push(`Impresión <b>${duracionTxt(imp.min)}</b> · ${imp.placas} ${imp.placas === 1 ? 'placa' : 'placas'}`);
+    if (imp.g) partes.push(`<b>${gramosTxt(imp.g)}</b> de material`);
+    const sin = [...new Set(imp.sinTiempo)];
+    if (sin.length) partes.push(`sin tiempo: ${esc(sin.join(', '))} (<a href="agenda.html#tiempos">anotar</a>)`);
+    $('#t-impresion').innerHTML = `${partes.join(' · ')}${imp.min ? ` · <a href="agenda.html#cola">ver la cola</a>` : ''}`;
+  }
   const desc = montoDescuento(borrador);
   $('#t-descuento').hidden = !desc;
   $('#t-descuento').innerHTML = desc ? `Subtotal ${dinero(subtotal(borrador))} · Código ${esc(borrador.descuento.codigo)} (${num(borrador.descuento.pct)} %) <b>−${dinero(desc)}</b>` : '';
