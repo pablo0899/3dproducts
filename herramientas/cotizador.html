@@ -414,8 +414,8 @@ function render() {
     ${S.colors > 1 ? `<div class="fila"><div class="nm">Purga por cambio de color<small>Lo que se tira al cambiar de color. ~20 g por color extra; ElegooSlicer lo dice como "flush".</small></div><div class="campos-fila">${fld('Gramos', 'purge', S.purge, 1)}</div></div>
     <div class="fila"><div class="nm">Cargo por color extra<small>Opcional: lo que cobras por el acabado multicolor, por pieza.</small></div><div class="campos-fila">${fld('$ por color', 'colorFee', S.colorFee, 1)}</div></div>` : ''}`);
   const impresion = factor('print', 'Luz y desgaste de la impresora', 'Lo que gasta la impresora mientras trabaja: la luz, lo que pierde de valor y sus refacciones. Los precios están en "Ajustes de tu taller".',
-    `<div class="en-linea">${fld('Horas', 'hrs', S.hrs, 1)}${fld('Minutos', 'mins', S.mins, 1)}</div>
-    <p class="pista">El tiempo de impresión de una pieza, como lo dice ElegooSlicer.</p>`);
+    `<div class="en-linea">${fld('Horas', 'hrs', S.hrs, 'any')}${fld('Minutos', 'mins', S.mins, 1)}</div>
+    <p class="pista" id="tiempo-pieza"></p>`);
   const sug = num(S.refHoras) > 0 ? Math.max(0, (num(S.refPrecio) - num(S.refCosto)) / num(S.refHoras)) : 0;
   const opps = [[0, 'Sin pedidos en espera'], [15, 'Normal'], [30, 'Temporada alta']].map(([v, n]) => `<button class="chip" aria-pressed="${num(S.oppRate) === v}" data-set="oppRate" data-val="${v}" data-num="1">${n}<small>$${v}/h</small></button>`).join('');
   const maquina = factor('machine', 'Tiempo de impresora', 'Mientras una impresora hace esta pieza, no hace otros pedidos. Esas horas deben dejar al menos lo que dejaría otro pedido; si la ganancia se queda corta, se sube lo que falta.',
@@ -564,6 +564,12 @@ function calc() {
   resultado('cfg-luz', null, `= <b>${money(luzH)}</b> de luz por cada hora que trabaja una impresora (${num(S.watts)} W × ${money(kwh)} el kWh).`);
   resultado('cfg-imp', null, `= <b>${money(deprecH + num(S.maint))}</b> por hora: ${money(deprecH)} de lo que pierde de valor (${money0(num(S.printer))} entre ${Math.round(vidaH).toLocaleString('es-MX')} horas de vida) + ${money(num(S.maint))} de refacciones.`);
   resultado('cfg-fijo', null, fijoH ? `= <b>${money(fijoH)}</b> por hora de impresión (${money0(num(S.fixedMonth))} entre ${num(S.hoursMonth)} horas al mes).` : 'Sin gastos fijos.');
+
+  // Tiempo de una pieza: acepta horas con decimales (MakerWorld dice "1.8 h") o horas y minutos (ElegooSlicer)
+  const hEnteras = Math.floor(h), mRest = Math.round((h - hEnteras) * 60);
+  $('tiempo-pieza').textContent = h
+    ? `Una pieza: ${hEnteras ? `${hEnteras} h` : ''}${hEnteras && mRest ? ' ' : ''}${mRest ? `${mRest} min` : ''} (${(Math.round(h * 100) / 100).toLocaleString('es-MX')} h). Escribe las horas con decimales, como en MakerWorld (1.8), o en horas y minutos, como en ElegooSlicer.`
+    : 'Escribe las horas con decimales, como en MakerWorld (1.8), o en horas y minutos, como en ElegooSlicer.';
 
   // Agenda: cuánto ocupa el pedido en tus impresoras. Una pieza no se reparte entre impresoras
   const porImpresora = Math.ceil(q / impresoras) * h * failF;
