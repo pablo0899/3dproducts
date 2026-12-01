@@ -151,6 +151,12 @@
   details.catalogo > div { padding: 0 12px 14px; }
   details.catalogo .tiempo { box-shadow: none; border: 1px solid var(--borde); }
 
+  /* Placas con hora programada */
+  .prog { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--ciruela); color: var(--marfil); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .prog::before { content: ''; width: 10px; height: 10px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; background: linear-gradient(currentColor, currentColor) 50% 15% / 1.5px 40% no-repeat; }
+  .bloque--prog { box-shadow: inset 0 0 0 2px var(--ciruela); }
+  .hoja select { width: 100%; }
+
   /* ── Cola ── */
   .cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
   @media (min-width: 768px) { .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -197,7 +203,10 @@
   .hoja__datos dt { color: var(--suave); }
   .hoja__datos dd { margin: 0; font-weight: 500; }
   .hoja__botones { display: grid; gap: 8px; }
-  .hoja fieldset { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--borde); border-radius: 12px; }
+  .hoja fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--borde); border-radius: 12px; }
+  .hoja .campos--prog { grid-template-columns: 1fr; }
+  @media (min-width: 520px) { .hoja .campos--prog { grid-template-columns: 1.4fr 1fr; } }
+  .hoja input[type='datetime-local'] { min-width: 0; width: 100%; }
   .hoja legend { padding: 0 6px; font-weight: 600; font-size: 0.9rem; }
 </style>
 </head>
@@ -256,6 +265,8 @@
 //   horario     { desde, hasta }: cuándo estás para quitar y poner placas (las impresoras sí trabajan de noche)
 //   tiempos     { <producto>: { porPlaca, min, g } }: cuántas piezas caben en una placa, cuánto tarda y cuántos gramos gasta
 //   ajustes     { <pedido>/<item>: { porPlaca, min } }: lo mismo, solo para ese producto de ese pedido
+//   programados { <pedido>/<item>: { inicio (ISO), imp (id o null) } }: a qué hora vas a empezar ese producto; su primera
+//               placa queda apartada a esa hora y ninguna de sus placas empieza antes. Se borra al empezarlo.
 // "Terminó" suma las piezas a `items[].hechas` del pedido en la misma acción, así que el estado del pedido lo sigue
 // igual que al marcarlas en la pestaña Pedidos. Se sincroniza como las demás pestañas: acciones chicas, 409 → reaplicar.
 
@@ -280,6 +291,7 @@ function agendaDe(d) {
   a.horario = a.horario || { desde: '08:00', hasta: '23:00' };
   a.tiempos = a.tiempos || {};
   a.ajustes = a.ajustes || {};
+  a.programados = a.programados || {};
   return a;
 }
 const tiempoDe = (p, i) => tiempoPara(doc, p, i);   // el del pedido o el del producto (pedidos-comun.js)
@@ -291,6 +303,7 @@ function aplicar(a, d) {
     const p = d.pedidos.find((x) => x.id === a.placa.pedido);
     if (p && (p.items || []).some((x) => x.id === a.placa.item)) {
       imp.placa = { ...a.placa };
+      delete ag.programados[`${a.placa.pedido}/${a.placa.item}`];   // ya empezó: la hora programada ya no hace falta
       if (p.estado === 'nuevo') { p.estado = 'proceso'; p.modificado = new Date().toISOString(); }   // ya se empezó a hacer
     }
   } else if (a.t === 'terminar' && imp?.placa) {
@@ -311,6 +324,9 @@ function aplicar(a, d) {
       if (num(a.valor.g) > 0) ag.tiempos[a.clave].g = Math.round(num(a.valor.g) * 10) / 10;
     }
     else delete ag.tiempos[a.clave];
+  } else if (a.t === 'programar') {
+    if (a.valor?.inicio) ag.programados[a.clave] = { inicio: a.valor.inicio, imp: a.valor.imp || null };
+    else delete ag.programados[a.clave];
   } else if (a.t === 'ajuste') {
     if (tiempoValido(a.valor)) ag.ajustes[a.clave] = { porPlaca: Math.round(num(a.valor.porPlaca)), min: Math.round(num(a.valor.min)) };
     else delete ag.ajustes[a.clave];
@@ -486,10 +502,16 @@ function calcularPlan(extra = []) {
         return;
       }
       const porPlaca = Math.round(num(t.porPlaca));
+      // Hora programada (solo si no ha pasado: si ya pasó y no se empezó, el producto vuelve a la fila normal)
+      const prog = ag.programados[`${p.id}/${i.id}`];
+      const quiere = prog ? Date.parse(prog.inicio) : 0;
+      const programado = quiere > ahora;
+      const impPref = programado && prog.imp ? ag.impresoras.findIndex((x) => x.id === prog.imp) : -1;
       for (let resto = quedan, k = 0; resto > 0; resto -= porPlaca, k++) {
         const piezas = Math.min(porPlaca, resto);
         const { min, g } = impresionDe(t, piezas);
         placas.push({ id: `${p.id}/${i.id}/${k}`, pedido: p.id, item: i.id, producto: i.producto, piezas, min, g,
+          reserva: programado && k === 0, quiere: programado ? quiere : 0, impPref, noAntes: programado ? quiere : 0,
           orden: [f.objetivoMs, p.estimado ? Infinity : p.folio || 0, n, k] });
       }
     });
@@ -500,23 +522,57 @@ function calcularPlan(extra = []) {
   // Cuándo queda libre cada impresora (lo que imprime ahora termina a su hora; si ya pasó, en cuanto la revises)
   const libres = ag.impresoras.map((x) => (x.placa ? Math.max(ahora, Date.parse(x.placa.inicio) + num(x.placa.min) * MIN_MS) : ahora));
 
+  // Las placas programadas se apartan primero, a su hora, en la impresora que pediste (o la que esté libre a esa hora;
+  // si ninguna lo está, en la que se desocupe primero). Las demás se acomodan en los huecos que quedan.
+  const reservas = ag.impresoras.map(() => []);
+  const apartadas = [];
+  const hueco = (k, t, min) => {   // la primera hora desde `t` en que la placa cabe en la impresora k sin chocar con otra apartada
+    let ini = Math.max(t, libres[k]);
+    for (const r of reservas[k]) { if (ini + min * MIN_MS <= r.inicio) break; if (r.fin > ini) ini = r.fin; }
+    return ini;
+  };
+  placas.filter((x) => x.reserva).sort((a, b) => a.quiere - b.quiere).forEach((pl) => {
+    const cands = pl.impPref >= 0 ? [pl.impPref] : ag.impresoras.map((_, k) => k);
+    let mejor = null;
+    cands.forEach((k) => { const ini = hueco(k, pl.quiere, pl.min); if (!mejor || ini < mejor.ini) mejor = { k, ini }; });
+    const fin = mejor.ini + pl.min * MIN_MS;
+    const x = { ...pl, imp: mejor.k, inicio: mejor.ini, fin, noche: fin > finJornada(mejor.ini) };
+    reservas[mejor.k].push(x);
+    reservas[mejor.k].sort((a, b) => a.inicio - b.inicio);
+    apartadas.push(x);
+  });
+  const normales = placas.filter((x) => !x.reserva);
+
   function simular(aprovecharNoche) {
-    const libre = libres.slice(), fila = placas.slice(), salida = [];
-    while (fila.length) {
+    const libre = libres.slice(), fila = normales.slice(), salida = apartadas.slice();
+    let vueltas = 0;
+    while (fila.length && vueltas++ < 5000) {
       let k = 0;
       libre.forEach((t, j) => { if (presente(t) < presente(libre[k])) k = j; });
       const inicio = presente(libre[k]);
+      const sig = reservas[k].find((r) => r.fin > inicio);   // la siguiente placa apartada en esta impresora
+      if (sig && sig.inicio <= inicio) { libre[k] = sig.fin; continue; }
+      const tope = sig ? sig.inicio : Infinity;
+      // Las que ya pueden empezar (no tienen hora programada más tarde) y terminan antes de la siguiente apartada
+      const cands = [];
+      fila.forEach((pl, j) => { if (pl.noAntes <= inicio && inicio + pl.min * MIN_MS <= tope) cands.push(j); });
+      if (!cands.length) {
+        const luego = Math.min(sig ? sig.fin : Infinity, ...fila.map((pl) => (pl.noAntes > inicio ? pl.noAntes : Infinity)));
+        if (luego === Infinity) break;
+        libre[k] = luego;
+        continue;
+      }
       const parado = (pl) => presente(inicio + pl.min * MIN_MS) - (inicio + pl.min * MIN_MS);   // tiempo parada hasta que llegues
-      let elegida = 0;
-      if (aprovecharNoche && parado(fila[0]) > 30 * MIN_MS) {
-        for (let j = 1; j < Math.min(fila.length, 6); j++) if (parado(fila[j]) < parado(fila[elegida])) elegida = j;
+      let elegida = cands[0];
+      if (aprovecharNoche && parado(fila[elegida]) > 30 * MIN_MS) {
+        cands.slice(1, 6).forEach((j) => { if (parado(fila[j]) < parado(fila[elegida])) elegida = j; });
       }
       const pl = fila.splice(elegida, 1)[0];
       const fin = inicio + pl.min * MIN_MS;
       salida.push({ ...pl, imp: k, inicio, fin, noche: fin > finJornada(inicio) });
       libre[k] = fin;
     }
-    return salida;
+    return salida.sort((a, b) => a.inicio - b.inicio);
   }
   function calificar(salida) {
     const fin = new Map();
@@ -605,6 +661,10 @@ function htmlAvisos() {
         <small>Su última placa sale ${cuando(r.fin)}.</small></li>`);
     }
   });
+  plan.placas.filter((x) => x.reserva && x.inicio > x.quiere + MIN_MS).forEach((x) => {
+    items.unshift(`<li class="aviso aviso--naranja"><span><b>${esc(x.producto)} (${quien(x.pedido)})</b> no puede empezar ${cuando(x.quiere)}: empieza ${cuando(x.inicio)}.</span>
+      <small>${x.impPref >= 0 ? `${esc(agendaDe(doc).impresoras[x.impPref]?.nombre || 'La impresora')} está ocupada a esa hora.` : 'Las impresoras están ocupadas a esa hora.'} Toca la placa para cambiar la hora o la impresora.</small></li>`);
+  });
   if (!items.length && plan.placas.length && !plan.sinTiempo.length) {
     items.push(`<li class="aviso aviso--ok"><span><b>Todo llega a tiempo.</b></span><small>Siguiendo este orden, cada pedido sale antes de su meta.</small></li>`);
   }
@@ -643,7 +703,7 @@ function htmlImpresora(x, k) {
     <p class="imp__que">${yaToca ? 'Pon ahora: ' : ''}${esc(sig.producto)} ×${sig.piezas}</p>
     <p class="imp__quien">${quien(sig.pedido)}${r?.f.objetivo ? ` · ${r.f.objetivo === r.f.meta ? 'meta' : 'lo pidió para el'} ${fechaCorta(r.f.objetivo)}` : ''}</p>
     <p class="imp__cuando">${duracion(sig.min)} · sale <b>${cuando(sig.fin)}</b> ${sig.noche ? '<span class="noche">☾ de noche</span>' : ''}</p>
-    ${yaToca ? '' : `<p class="imp__cuando">Fuera de tu horario: toca ponerla ${cuando(sig.inicio)}.</p>`}
+    ${yaToca ? '' : sig.reserva ? `<p class="imp__cuando"><span class="prog">Programada</span> ponla ${cuando(sig.inicio)}.</p>` : `<p class="imp__cuando">${presente(ahora) > ahora ? 'Fuera de tu horario: toca' : 'Toca'} ponerla ${cuando(sig.inicio)}.</p>`}
     <div class="imp__acciones"><button type="button" class="boton" data-empezar="${esc(sig.id)}" data-imp="${esc(x.id)}">Empezar</button></div>
   </article>`;
 }
@@ -707,7 +767,7 @@ function htmlGantt() {
     }
     plan.placas.filter((pl) => pl.imp === k && pl.inicio < t1).forEach((pl) => {
       const r = plan.pedidos.get(pl.pedido);
-      bloques += `<button type="button" class="bloque bloque--${r.estado}" style="left:${x(pl.inicio)}px;width:${Math.max(6, x(Math.min(pl.fin, t1)) - x(pl.inicio) - 2)}px" title="${esc(`${pl.producto} ×${pl.piezas} · ${hora(pl.inicio)}–${hora(pl.fin)}`)}" data-placa="${esc(pl.id)}"><b>#${r.p.folio} ${esc(pl.producto)} ×${pl.piezas}</b><span>${hora(pl.inicio)}–${hora(pl.fin)}</span></button>`;
+      bloques += `<button type="button" class="bloque bloque--${r.estado}${pl.reserva ? ' bloque--prog' : ''}" style="left:${x(pl.inicio)}px;width:${Math.max(6, x(Math.min(pl.fin, t1)) - x(pl.inicio) - 2)}px" title="${esc(`${pl.producto} ×${pl.piezas} · ${hora(pl.inicio)}–${hora(pl.fin)}`)}" data-placa="${esc(pl.id)}"><b>#${r.p.folio} ${esc(pl.producto)} ×${pl.piezas}</b><span>${hora(pl.inicio)}–${hora(pl.fin)}</span></button>`;
     });
     return `<div class="gantt__carril">${bloques}</div>`;
   }).join('');
@@ -744,7 +804,7 @@ function htmlDias() {
       const otroDia = isoDe(new Date(pl.fin)) !== d;
       return `<li><button type="button" class="placa placa--${r.estado}" data-placa="${esc(pl.id)}">
         <span class="placa__hora">${hora(pl.inicio)}<small>a ${otroDia ? `${diaTxt(pl.fin)} ` : ''}${hora(pl.fin)}</small></span>
-        <span class="placa__que">${ag.impresoras.length > 1 ? `<span class="placa__imp">${esc(ag.impresoras[pl.imp].nombre.replace(/^Impresora\s*/i, 'I'))}</span>` : ''}${esc(pl.producto)} ×${pl.piezas}${pl.noche ? ' <span class="noche">☾ de noche</span>' : ''}</span>
+        <span class="placa__que">${ag.impresoras.length > 1 ? `<span class="placa__imp">${esc(ag.impresoras[pl.imp].nombre.replace(/^Impresora\s*/i, 'I'))}</span>` : ''}${esc(pl.producto)} ×${pl.piezas}${pl.reserva ? ' <span class="prog">Programada</span>' : ''}${pl.noche ? ' <span class="noche">☾ de noche</span>' : ''}</span>
         <span class="placa__quien">${quien(pl.pedido)} · ${duracion(pl.min)} · ${ESTADO_TXT[r.estado]}${r.f.objetivo ? ` (${r.f.objetivo === r.f.meta ? 'meta' : 'lo pidió para el'} ${fechaMini(r.f.objetivo)})` : ''}</span>
       </button></li>`;
     }).join('')}</ol></section>`).join('');
@@ -800,6 +860,7 @@ function abrirPlaca(id) {
       <dt>Pedido completo</dt><dd>sale ${cuando(r.fin)} · ${ESTADO_TXT[r.estado]}</dd>
     </dl>
     <div class="hoja__botones">${libres.length ? libres.map((x) => `<button type="button" class="boton" data-empezar="${esc(pl.id)}" data-imp="${esc(x.id)}">Empezar ahora en ${esc(x.nombre)}</button>`).join('') : '<p class="ayuda" style="margin:0">Las impresoras están ocupadas. Cuando una termine, esta placa sale en su tarjeta.</p>'}</div>
+    ${htmlProgramar(pl)}
     <fieldset>
       <legend>Tiempo de ${esc(pl.producto)}</legend>
       <div class="tiempo__campos" id="hoja-tiempo">
@@ -985,6 +1046,25 @@ function abrirProducto(k) {
   hoja.showModal();
 }
 
+// Programar a qué hora empiezas un producto de un pedido (desde la hoja de una de sus placas)
+const aLocal = (ms) => { const d = new Date(ms); return `${isoDe(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function htmlProgramar(pl) {
+  const ag = agendaDe(doc);
+  const llave = `${pl.pedido}/${pl.item}`;
+  const prog = ag.programados[llave];
+  const valor = prog ? Date.parse(prog.inicio) : pl.inicio;
+  return `<fieldset>
+    <legend>¿A qué hora lo empiezas?</legend>
+    <p class="ayuda" style="margin:0">${prog ? `Programado para <b>${cuando(Date.parse(prog.inicio))}</b>${prog.imp ? ` en ${esc(ag.impresoras.find((x) => x.id === prog.imp)?.nombre || 'otra impresora')}` : ''}.` : `${esc(pl.producto)} de este pedido empieza a esa hora y ninguna de sus placas va antes. Lo demás se acomoda alrededor.`}</p>
+    <div class="campos campos--prog">
+      <label class="campo"><span>Empieza</span><input type="datetime-local" id="prog-inicio" value="${aLocal(valor)}" min="${aLocal(Date.now())}"></label>
+      <label class="campo"><span>En</span><select id="prog-imp"><option value="">La que esté libre</option>${ag.impresoras.map((x) => `<option value="${esc(x.id)}" ${prog?.imp === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></label>
+    </div>
+    <button type="button" class="boton boton--secundario" data-programar="${esc(llave)}">${prog ? 'Cambiar la hora' : 'Programar'}</button>
+    ${prog ? `<button type="button" class="boton-texto" data-desprogramar="${esc(llave)}">Quitar la hora (que la agenda decida)</button>` : ''}
+  </fieldset>`;
+}
+
 // ── Eventos ──
 document.addEventListener('click', (e) => {
   const fila = e.target.closest('tr[data-producto]');
@@ -1017,6 +1097,16 @@ document.addEventListener('click', (e) => {
       hacer({ t: 'tiempo', clave: clave(i.producto), valor: v });
       if (agendaDe(doc).ajustes[`${p.id}/${i.id}`]) hacer({ t: 'ajuste', clave: `${p.id}/${i.id}`, valor: null });
     }
+    hoja.close();
+  } else if (b.dataset.programar) {
+    const valor = $('#prog-inicio').value;
+    const ms = valor ? new Date(valor).getTime() : NaN;
+    if (!Number.isFinite(ms)) { alert('Elige el día y la hora en que lo vas a empezar.'); return; }
+    if (ms < Date.now() - MIN_MS) { alert('Esa hora ya pasó. Si ya lo empezaste, usa “Empezar ahora”.'); return; }
+    hacer({ t: 'programar', clave: b.dataset.programar, valor: { inicio: new Date(ms).toISOString(), imp: $('#prog-imp').value || null } });
+    hoja.close();
+  } else if (b.dataset.desprogramar) {
+    hacer({ t: 'programar', clave: b.dataset.desprogramar, valor: null });
     hoja.close();
   } else if (b.dataset.estQuitar) {
     estimado.splice(Number(b.dataset.estQuitar), 1);
