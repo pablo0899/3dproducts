@@ -50,7 +50,28 @@
   .fila-cliente small { display: block; color: var(--suave); font-size: 0.75rem; font-weight: 500; }
   .col-productos { min-width: 240px; max-width: 360px; line-height: 1.35; }
   .items-celda { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .items-celda li { color: var(--ciruela); }
+  .items-celda li { display: grid; grid-template-columns: 32px 1fr; gap: 0 6px; align-items: start; color: var(--ciruela); }
+  .items-celda li > span { padding-top: 6px; }
+  /* Marca de "ya lo hice" en cada producto: círculo vacío → palomita; con algunas piezas hechas, se llena en parte */
+  .hecho {
+    display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--ciruela); cursor: pointer;
+  }
+  .hecho::before {
+    content: ''; width: 20px; height: 20px; border: 1.5px solid rgb(58 36 59 / 0.45); border-radius: 50%; box-sizing: border-box;
+  }
+  .hecho--parcial::before { border-color: var(--terracota-texto); background: conic-gradient(var(--terracota-texto) var(--avance), transparent 0); }
+  .hecho--si::before {
+    border-color: var(--ciruela); background: var(--ciruela) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10' fill='none' stroke='%23FDFBF7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5 3 3 6-6.5'/%3E%3C/svg%3E") center no-repeat;
+  }
+  .hecho:focus-visible { outline: 2px solid var(--berry-texto); outline-offset: 0; }
+  .items-celda li.item--hecho > span { color: var(--suave); text-decoration: line-through; text-decoration-color: rgb(58 36 59 / 0.35); }
+  .items-celda small.avance { color: var(--terracota-texto); font-size: 0.75rem; font-weight: 600; }
+  .falta-hacer { margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; background: var(--blanco); border: 1px solid var(--borde); }
+  .falta-hacer h2 { margin: 0 0 8px; font-size: 0.95rem; font-weight: 600; color: var(--ciruela); }
+  .falta-hacer ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .falta-hacer li { padding: 6px 12px; border-radius: 999px; background: rgb(58 36 59 / 0.07); color: var(--ciruela); font-size: 0.85rem; }
+  .falta-hacer li b { font-variant-numeric: tabular-nums; }
   /* La personalización de cada producto (colores, sabores, diseño…), debajo de su nombre */
   .items-celda small, .col-productos > small { display: block; color: var(--suave); font-size: 0.8rem; }
   .items-celda small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -156,6 +177,7 @@
   .renglon__nombre { font-size: 0.8rem; font-weight: 600; color: var(--berry-texto); }
   .renglon__subtotal { grid-column: 1 / -1; margin: -2px 0 0; color: var(--suave); font-size: 0.8rem; text-align: right; font-variant-numeric: tabular-nums; }
   .renglon__subtotal:empty { display: none; }
+  .hechas-fila { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
   .renglon textarea { min-height: 64px; max-height: 200px; resize: vertical; line-height: 1.45; field-sizing: content; }
   .renglon .campo small { color: var(--suave); font-size: 0.75rem; }
   .quitar { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--berry-texto); font-size: 1.4rem; cursor: pointer; }
@@ -513,6 +535,21 @@ const activo = (p) => p.estado !== 'entregado' && p.estado !== 'cancelado';
 const atrasado = (p) => activo(p) && p.entrega && diasHasta(p.entrega) < 0;
 const porCobrar = (p) => p.estado !== 'cancelado' && resta(p) > 0;
 const piezas = (p) => (p.items || []).reduce((s, i) => s + num(i.cantidad), 0);
+// Piezas ya hechas de cada producto (0 … cantidad), para saber qué falta por hacer
+const cantidadDe = (i) => Math.max(1, Math.round(num(i.cantidad)) || 1);
+const hechasDe = (i) => Math.min(cantidadDe(i), Math.max(0, Math.round(num(i.hechas)) || 0));
+// Un renglón con precio negativo ("Descuento (se cerró en $2,200)") es un ajuste, no una pieza que hacer
+const seHace = (i) => num(i.precio) >= 0;
+const faltanDe = (i) => (seHace(i) ? cantidadDe(i) - hechasDe(i) : 0);
+const faltan = (p) => (p.items || []).reduce((s, i) => s + faltanDe(i), 0);
+const porHacer = (p) => activo(p) && faltan(p) > 0;
+// El estado sigue a lo hecho: la primera pieza pasa "Por empezar" a "En proceso", con todo hecho queda "Listo",
+// y si se desmarca algo de un pedido listo regresa a "En proceso". Entregado y cancelado no se tocan
+function estadoPorHechas(p) {
+  if (!['nuevo', 'proceso', 'listo'].includes(p.estado)) return p.estado;
+  if (!faltan(p)) return 'listo';
+  return (p.items || []).some((x) => seHace(x) && hechasDe(x) > 0) || p.estado === 'listo' ? 'proceso' : p.estado;
+}
 const productosTexto = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}`).join(', ');
 // Con la personalización de cada producto entre paréntesis: "9× Clickers Hot Cocoa (5 rojas y 4 verdes, con bombones)"
 const productosDetalle = (p) => (p.items || []).map((i) => `${num(i.cantidad) || 1}× ${i.producto}${i.detalle ? ` (${i.detalle})` : ''}`).join(', ');
@@ -612,6 +649,15 @@ function aplicar(a, d) {
       delete p.descuento;
       avisosCodigos.push(`El código ${cod} ya se había usado en otro pedido, así que se quitó del pedido #${p.folio}.`);
     }
+  } else if (a.t === 'hechas' && i >= 0) {
+    // Piezas hechas de un producto; el estado del pedido las sigue (estadoPorHechas)
+    const p = d.pedidos[i];
+    const it = (p.items || []).find((x) => x.id === a.item);
+    if (!it) return;
+    it.hechas = Math.min(cantidadDe(it), Math.max(0, Math.round(num(a.n)) || 0));
+    if (!it.hechas) delete it.hechas;
+    p.estado = estadoPorHechas(p);
+    p.modificado = new Date().toISOString();
   } else if (a.t === 'borrar' && i >= 0) {
     d.pedidos.splice(i, 1);
   } else if (a.t === 'codigos') {
@@ -730,6 +776,7 @@ const FILTROS = {
   nuevo: ['Por empezar', (p) => p.estado === 'nuevo'],
   proceso: ['En proceso', (p) => p.estado === 'proceso'],
   listo: ['Listos', (p) => p.estado === 'listo'],
+  porhacer: ['Por hacer', porHacer],
   atrasados: ['Atrasados', atrasado],
   cobrar: ['Por cobrar', porCobrar],
   entregado: ['Entregados', (p) => p.estado === 'entregado'],
@@ -772,6 +819,29 @@ function ordenPrioridad(a, b) {
   return (b.folio || 0) - (a.folio || 0);
 }
 
+// Un producto en la tabla, con su marca de hecho. Tocarla marca todo o nada; las piezas sueltas se cuentan en el pedido
+function itemCelda(p, i) {
+  const q = cantidadDe(i), h = hechasDe(i), todo = h === q, vivo = p.estado !== 'cancelado' && seHace(i);
+  const etiqueta = `${i.producto}: ${todo ? 'hecho. Toca para desmarcarlo' : h ? `${h} de ${q} hechas. Toca para marcar todo` : 'por hacer. Toca para marcarlo como hecho'}`;
+  const marca = !vivo ? '<i></i>'
+    : `<button type="button" class="hecho${todo ? ' hecho--si' : h ? ' hecho--parcial' : ''}"${h && !todo ? ` style="--avance:${Math.round((h / q) * 100)}%"` : ''} data-hecho="${esc(p.id)}" data-item-hecho="${esc(i.id)}" aria-pressed="${todo}" aria-label="${esc(etiqueta)}" title="${esc(etiqueta)}"></button>`;
+  return `<li class="${todo && vivo ? 'item--hecho' : ''}">${marca}<span>${q}× ${esc(i.producto)}${h && !todo && vivo ? `<small class="avance">${h} de ${q} hechas</small>` : ''}${i.detalle ? `<small title="${esc(i.detalle)}">${esc(i.detalle)}</small>` : ''}</span></li>`;
+}
+// Lo que falta por hacer de los pedidos activos, junto por producto
+function faltaHacerHtml() {
+  const porProducto = new Map();
+  doc.pedidos.filter(porHacer).forEach((p) => p.items.forEach((i) => {
+    const n = faltanDe(i);
+    if (n) porProducto.set(i.producto, (porProducto.get(i.producto) || 0) + n);
+  }));
+  if (!porProducto.size) return '';
+  const suma = [...porProducto.values()].reduce((s, n) => s + n, 0);
+  return `<section class="falta-hacer" aria-label="Lo que falta por hacer">
+    <h2>Falta hacer ${suma} ${suma === 1 ? 'pieza' : 'piezas'}</h2>
+    <ul>${[...porProducto].sort((a, b) => b[1] - a[1]).map(([n, c]) => `<li><b>${c}×</b> ${esc(n)}</li>`).join('')}</ul>
+  </section>`;
+}
+
 function tablaHtml(lista) {
   const cab = COLUMNAS.map((c) => {
     const activa = orden?.col === c.k;
@@ -786,7 +856,7 @@ function tablaHtml(lista) {
     return `<tr class="${activo(p) ? '' : 'fila--apagada'}" data-fila="${esc(p.id)}">
       <td class="col-cliente"><button type="button" class="fila-cliente" data-abrir="${esc(p.id)}"><small>#${p.folio}</small>${esc(p.cliente || 'Sin nombre')}</button></td>
       <td class="col-estado"><select class="estado-select estado-select--${esc(p.estado)}" data-estado-de="${esc(p.id)}" aria-label="Estado del pedido #${p.folio}">${opciones}</select></td>
-      <td class="col-productos">${(p.items || []).length ? `<ul class="items-celda">${p.items.map((i) => `<li>${num(i.cantidad) || 1}× ${esc(i.producto)}${i.detalle ? `<small title="${esc(i.detalle)}">${esc(i.detalle)}</small>` : ''}</li>`).join('')}</ul>` : 'Sin productos'}${lotes ? `<small>${esc(lotes.replace(/^ · /, ''))}</small>` : ''}</td>
+      <td class="col-productos">${(p.items || []).length ? `<ul class="items-celda">${p.items.map((i) => itemCelda(p, i)).join('')}</ul>` : 'Sin productos'}${lotes ? `<small>${esc(lotes.replace(/^ · /, ''))}</small>` : ''}</td>
       <td class="fecha-celda">${p.fecha ? esc(fechaCorta(p.fecha)) : '—'}</td>
       <td>${entregaCelda(p)}</td>
       <td class="num">${cancelado ? '—' : dinero(t)}${p.descuento ? `<span class="celda-descuento" title="Código ${esc(p.descuento.codigo)}">−${num(p.descuento.pct)} % · ${esc(p.descuento.codigo)}</span>` : ''}</td>
@@ -861,7 +931,7 @@ function pintar() {
   }
   // Conserva el desplazamiento lateral de la tabla al volver a pintarla (cambiar un estado, guardar)
   const x = contenido.querySelector('.tabla-caja')?.scrollLeft || 0;
-  contenido.innerHTML = tablaHtml(lista);
+  contenido.innerHTML = (filtro === 'porhacer' && !q ? faltaHacerHtml() : '') + tablaHtml(lista);
   contenido.querySelector('.tabla-caja').scrollLeft = x;
 }
 
@@ -876,6 +946,16 @@ $('#contenido').addEventListener('change', (e) => {
 });
 // Tocar cualquier parte de la fila abre el pedido (menos el selector de estado)
 $('#contenido').addEventListener('click', (e) => {
+  const marca = e.target.closest('[data-hecho]');
+  if (marca) {
+    const { hecho: id, itemHecho: item } = marca.dataset;
+    const p = doc.pedidos.find((x) => x.id === id);
+    const i = p?.items.find((x) => x.id === item);
+    if (i) hacer({ t: 'hechas', id, item, n: hechasDe(i) === cantidadDe(i) ? 0 : cantidadDe(i) });
+    // La tabla se vuelve a pintar: el foco regresa a la misma marca
+    document.querySelector(`[data-hecho="${CSS.escape(id)}"][data-item-hecho="${CSS.escape(item)}"]`)?.focus();
+    return;
+  }
   if (e.target.closest('select, button')) return;
   const cod = e.target.closest('[data-codigo-fila]')?.dataset.codigoFila;
   if (cod) { abrirCodigo(cod); return; }
@@ -1216,6 +1296,11 @@ function pintarItems() {
         <input data-campo="cantidad" type="number" inputmode="numeric" min="1" step="1" value="${esc(i.cantidad)}"${piezasLotes(i) ? ' readonly' : ''}></label>
       <label class="campo"><span>Precio c/u</span>
         <input data-campo="precio" type="number" inputmode="decimal" min="0" step="any" value="${esc(i.precio)}" placeholder="$"></label>
+      <div class="campo campo--ancho"><span><label for="hechas-${esc(i.id)}">Ya hechas</label> <small data-de-hechas>(de ${cantidadDe(i)})</small></span>
+        <div class="hechas-fila">
+          <input id="hechas-${esc(i.id)}" data-campo="hechas" type="number" inputmode="numeric" min="0" max="${cantidadDe(i)}" step="1" value="${hechasDe(i) || ''}" placeholder="0">
+          <button type="button" class="chip" data-todas="${esc(i.id)}">Todas</button>
+        </div></div>
       <label class="campo campo--ancho"><span>Personalización <small>(opcional · sale en el mensaje al cliente)</small></span>
         <textarea data-campo="detalle" rows="2" placeholder="${esc(ejemploDetalle(i))}">${esc(i.detalle || '')}</textarea>
         ${prodDe(i.producto)?.nota ? `<small>${esc(prodDe(i.producto).nota)}</small>` : ''}</label>
@@ -1444,6 +1529,8 @@ $('#items').addEventListener('input', (e) => {
   const i = borrador.items.find((x) => x.id === el.dataset.item);
   i[campo] = e.target.value;
   delete i.importe;
+  const de = el.querySelector('[data-de-hechas]');
+  if (de) { de.textContent = `(de ${cantidadDe(i)})`; el.querySelector('[data-campo="hechas"]').max = cantidadDe(i); }
   // Al elegir un producto conocido, se sugiere su precio si aún no hay uno
   if (campo === 'producto' && !String(i.precio).trim()) {
     const c = conocidos().get(e.target.value.trim().toLowerCase());
@@ -1463,6 +1550,14 @@ $('#items').addEventListener('change', (e) => {
   if (e.target.dataset.campo === 'producto') pintarItems();
 });
 $('#items').addEventListener('click', (e) => {
+  const todas = e.target.closest('[data-todas]');
+  if (todas) {
+    const el = todas.closest('[data-item]');
+    const i = borrador.items.find((x) => x.id === el.dataset.item);
+    i.hechas = cantidadDe(i);
+    el.querySelector('[data-campo="hechas"]').value = i.hechas;
+    return;
+  }
   const agregarLote = e.target.closest('[data-agregar-lote]')?.dataset.agregarLote;
   const quitarLote = e.target.closest('[data-quitar-lote]')?.dataset.quitarLote;
   if (agregarLote) {
@@ -1546,6 +1641,8 @@ form.addEventListener('submit', (e) => {
       const it = { id: i.id, producto: i.producto.trim(), precio: num(i.precio),
         cantidad: lotes.length ? lotes.reduce((s, l) => s + l.nombres.length, 0) : Math.max(1, Math.round(num(i.cantidad)) || 1) };
       if (lotes.length) it.lotes = lotes;
+      const hechas = Math.min(it.cantidad, Math.max(0, Math.round(num(i.hechas)) || 0));
+      if (hechas) it.hechas = hechas;
       if (String(i.detalle || '').trim()) it.detalle = String(i.detalle).trim();
       const imp = importeDe(it);
       if (imp !== it.cantidad * it.precio) it.importe = imp;
@@ -1594,6 +1691,9 @@ form.addEventListener('submit', (e) => {
   // Al marcarlo como entregado se guarda el día (si no se había guardado antes)
   // El campo "celular" de los pedidos viejos queda reemplazado por via/contacto
   if (editando && 'celular' in editando) item.celular = undefined;
+  // Si en la hoja cambiaron las piezas hechas, el estado las sigue como en la tabla
+  const hechasAntes = (x) => (editando?.items || []).find((y) => y.id === x.id)?.hechas || 0;
+  if (item.items.some((x) => (x.hechas || 0) !== hechasAntes(x))) item.estado = estadoPorHechas(item);
   if (item.estado === 'entregado') item.entregadoEl = editando?.entregadoEl || hoyISO();
   hacer({ t: 'guardar', id: item.id, item });
   hoja.close();
@@ -1666,10 +1766,10 @@ $('#importar-form').addEventListener('submit', async (e) => {
 
 // ── Exportar a CSV (lo abre Excel) ──
 function exportar() {
-  const filas = [['FOLIO', 'FECHA', 'CLIENTE', 'CONTACTO POR', 'CONTACTO', 'PRODUCTOS', 'PIEZAS', 'SUBTOTAL', 'CÓDIGO', 'DESCUENTO', 'TOTAL', 'PAGADO', 'RESTA', 'ESTADO', 'ENTREGA', 'NOTA']];
+  const filas = [['FOLIO', 'FECHA', 'CLIENTE', 'CONTACTO POR', 'CONTACTO', 'PRODUCTOS', 'PIEZAS', 'POR HACER', 'SUBTOTAL', 'CÓDIGO', 'DESCUENTO', 'TOTAL', 'PAGADO', 'RESTA', 'ESTADO', 'ENTREGA', 'NOTA']];
   [...doc.pedidos]
     .sort((a, b) => (a.folio || 0) - (b.folio || 0))
-    .forEach((p) => filas.push([p.folio, p.fecha, p.cliente, contactoDe(p) ? VIAS[viaDe(p)].nombre : '', contactoVisible(p), productosDetalle(p), piezas(p), subtotal(p), p.descuento?.codigo || '', montoDescuento(p), total(p), pagado(p), resta(p), ESTADOS[p.estado] || p.estado, p.entrega, p.nota]));
+    .forEach((p) => filas.push([p.folio, p.fecha, p.cliente, contactoDe(p) ? VIAS[viaDe(p)].nombre : '', contactoVisible(p), productosDetalle(p), piezas(p), activo(p) ? faltan(p) : 0, subtotal(p), p.descuento?.codigo || '', montoDescuento(p), total(p), pagado(p), resta(p), ESTADOS[p.estado] || p.estado, p.entrega, p.nota]));
   const csv = filas.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
