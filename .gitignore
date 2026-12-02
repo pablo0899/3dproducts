@@ -11,3 +11,6 @@ herramientas/fuentes-licencia/
 
 # Diagnóstico de las impresoras (notas locales, con códigos de acceso)
 Diagnostico-impresora.md
+
+# Caché de Python (se genera sola al correr los scripts)
+__pycache__/
