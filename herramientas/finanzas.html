@@ -53,6 +53,22 @@
   .tabla-meses .largo, .tabla-meses .acum { display: none; }
   @media (min-width: 640px) { .tabla-meses .largo, .tabla-meses .acum { display: table-cell; } .tabla-meses .largo { display: inline; } .tabla-meses .corto { display: none; } }
 
+  /* Gráfica mes por mes (colores revisados para daltonismo; solo para la gráfica) */
+  .grafica { --g-entro: #7B4A88; --g-salio: #C25E3B; margin: 4px 0 16px; }
+  .grafica__leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 0.8rem; color: var(--suave); }
+  .grafica__leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+  .grafica__leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+  .grafica__leyenda i.linea { height: 2px; width: 14px; border-radius: 1px; }
+  #grafica-meses { width: 100%; touch-action: pan-y; }
+  #grafica-meses svg { display: block; overflow: visible; }
+  #grafica-meses text { font-family: inherit; font-size: 11px; fill: var(--suave); font-variant-numeric: tabular-nums; }
+  #grafica-meses .g-sel text.mes { fill: var(--ciruela); font-weight: 600; }
+  #grafica-meses [data-mes] { cursor: pointer; }
+  .grafica__detalle { min-height: 2.6em; margin: 8px 0 0; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  .grafica__detalle b { font-weight: 600; }
+  .grafica__detalle .neg { color: var(--berry-texto); }
+  .filtros:empty { display: none; }
+
   /* ── Movimientos ── */
   .dia { margin: 20px 0 6px; color: var(--suave); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
   .lista { display: grid; margin: 0; padding: 0 12px; list-style: none; border-radius: var(--radio); background: var(--blanco); box-shadow: var(--sombra); }
@@ -133,6 +149,7 @@
     </label>
     <div class="filtros" id="filtros" role="group" aria-label="Filtrar movimientos" data-solo-vista="movimientos" hidden></div>
     <div class="filtros" id="filtros-persona" role="group" aria-label="Filtrar por persona" data-solo-vista="movimientos" hidden></div>
+    <div class="filtros" id="filtros-cat" role="group" aria-label="Filtrar por categoría" data-solo-vista="movimientos" hidden></div>
   </div>
   <div id="contenido"></div>
   <div class="extra">
@@ -281,6 +298,7 @@ let vista = 'balance';
 let periodo = 'mes';
 let filtro = '';        // '', 'gasto', 'ingreso', 'pedidos'
 let filtroPersona = ''; // id de persona, '' = todas, '__sin' = sin anotar
+let filtroCat = '';     // 'tipo:categoria' (ej. 'gasto:material'), '' = todas; "otro" existe en los dos tipos
 let temporizador;
 
 function conPersonas(d) {
@@ -551,7 +569,16 @@ function pintarBalance() {
 
     ${filasMes.length ? `<section class="bloque">
       <h2>Mes por mes</h2>
-      <p>Los últimos ${filasMes.length === 1 ? 'mes' : `${filasMes.length} meses`} con movimientos.</p>
+      <p>Lo que entró y salió cada mes, y cómo va el acumulado desde el principio. Toca un mes para ver sus cifras.</p>
+      <div class="grafica">
+        <ul class="grafica__leyenda" aria-hidden="true">
+          <li><i style="background:var(--g-entro)"></i>Entró</li>
+          <li><i style="background:var(--g-salio)"></i>Salió</li>
+          <li><i class="linea" style="background:var(--ciruela)"></i>Acumulado</li>
+        </ul>
+        <div id="grafica-meses"></div>
+        <p class="grafica__detalle" id="grafica-detalle" aria-live="polite"></p>
+      </div>
       <div style="overflow-x:auto">
       <table class="tabla-meses">
         <thead><tr><th scope="col">Mes</th><th scope="col">Entró</th><th scope="col">Salió</th><th scope="col">Balance</th><th scope="col" class="acum" title="Lo que queda sumando desde el principio">Acumulado</th></tr></thead>
@@ -564,7 +591,140 @@ function pintarBalance() {
       </table>
       </div>
     </section>` : ''}`;
+
+  const serie = serieMensual(lista);
+  const antes = grafica?.meses[grafica.sel]?.k;
+  const sel = serie.findIndex((m) => m.k === antes);
+  grafica = serie.length ? { meses: serie, sel: sel >= 0 ? sel : serie.length - 1 } : null;
+  dibujarGrafica();
 }
+
+// ── Gráfica mes por mes ──
+let grafica = null; // { meses: [{ k, entro, salio, acum }], sel: índice del mes elegido }
+
+const sumarMes = (k, n) => { const [a, m] = k.split('-').map(Number); const d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+// Hasta 12 meses seguidos (también los que no tuvieron movimientos), terminando en el último con datos o en este mes
+function serieMensual(lista) {
+  const meses = new Map();
+  for (const m of lista) {
+    if (!m.fecha) continue;
+    const k = m.fecha.slice(0, 7);
+    const r = meses.get(k) || { entro: 0, salio: 0 };
+    if (m.tipo === 'gasto') r.salio += m.monto; else r.entro += m.monto;
+    meses.set(k, r);
+  }
+  if (!meses.size) return [];
+  const claves = [...meses.keys()].sort();
+  const ultimo = [claves[claves.length - 1], hoyISO().slice(0, 7)].sort()[1];
+  let desde = sumarMes(ultimo, -11);
+  if (claves[0] > desde) desde = claves[0];
+  let acum = 0;
+  for (const [k, r] of meses) if (k < desde) acum += r.entro - r.salio;
+  const serie = [];
+  for (let k = desde; k <= ultimo; k = sumarMes(k, 1)) {
+    const r = meses.get(k) || { entro: 0, salio: 0 };
+    acum += r.entro - r.salio;
+    serie.push({ k, entro: r.entro, salio: r.salio, acum });
+  }
+  return serie;
+}
+function pasoBonito(max, n) {
+  const bruto = max / n;
+  const p = 10 ** Math.floor(Math.log10(bruto));
+  return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= bruto);
+}
+function dibujarGrafica() {
+  const caja = $('#grafica-meses');
+  if (!caja || !grafica) return;
+  const W = Math.floor(caja.clientWidth);
+  if (!W) return;
+  const { meses, sel } = grafica;
+  const n = meses.length;
+
+  // Escala del eje: completa abajo de 10 mil, compacta ($12k) arriba
+  const maxV = Math.max(1, ...meses.map((m) => Math.max(m.entro, m.salio)));
+  const paso = pasoBonito(maxV, 3);
+  const tope = Math.ceil(maxV / paso) * paso;
+  const minA = Math.min(0, ...meses.map((m) => m.acum));
+  const maxA = Math.max(0, ...meses.map((m) => m.acum));
+  const compacto = Math.max(tope, maxA, -minA) >= 10000;
+  const corto = (v) => {
+    const a = Math.abs(v);
+    return (v < 0 ? '−' : '') + (compacto && a >= 1000 ? `$${(a / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })}k` : moneda.format(Math.round(a)));
+  };
+
+  const izq = compacto ? 40 : 52, der = 6;
+  const ancho = W - izq - der;
+  const banda = ancho / n;
+  const cx = (i) => izq + banda * (i + 0.5);
+
+  // Columnas: entró y salió lado a lado, con 2 px de aire entre las dos
+  const t1 = 8, alto1 = 150, base1 = t1 + alto1;
+  const y1 = (v) => base1 - (v / tope) * alto1;
+  const grosor = Math.max(3, Math.min(24, (banda * 0.7 - 2) / 2));
+  const columna = (x, v, color) => {
+    const yTop = y1(v), h = base1 - yTop;
+    if (h < 0.5) return '';
+    const r = Math.min(4, grosor / 2, h);
+    return `<path d="M${x},${base1}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + grosor - r}Q${x + grosor},${yTop} ${x + grosor},${yTop + r}V${base1}Z" fill="${color}"/>`;
+  };
+
+  // Etiquetas de mes: todas si caben, si no, una sí y una no (siempre la del último mes)
+  const cada = banda >= 30 ? 1 : banda >= 16 ? 2 : 3;
+  const tMes = base1 + 16;
+  // Acumulado: línea debajo, con el mismo eje de meses
+  const t2 = tMes + 40, alto2 = 80, base2 = t2 + alto2;
+  const rangoA = Math.max(1, maxA - minA);
+  const y2 = (v) => t2 + ((maxA - v) / rangoA) * alto2;
+  const H = base2 + 8;
+
+  const grid = [];
+  for (let v = 0; v <= tope + 0.01; v += paso) {
+    grid.push(`<line x1="${izq}" x2="${W - der}" y1="${y1(v)}" y2="${y1(v)}" stroke="rgb(58 36 59 / ${v === 0 ? 0.25 : 0.08})" stroke-width="1"/>`);
+    grid.push(`<text x="${izq - 6}" y="${y1(v) + 4}" text-anchor="end">${corto(v)}</text>`);
+  }
+  const puntos = meses.map((m, i) => `${cx(i)},${y2(m.acum)}`);
+  const ultimo = meses[n - 1];
+  const ticksA = [...new Set([maxA, 0, minA])];
+
+  caja.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Gráfica de lo que entró y salió por mes y del acumulado; las cifras están en la tabla de abajo">
+    <rect x="${izq + banda * sel}" y="0" width="${banda}" height="${H}" rx="6" fill="rgb(58 36 59 / 0.06)"/>
+    ${grid.join('')}
+    ${meses.map((m, i) => {
+      const x0 = cx(i) - grosor - 1;
+      return columna(x0, m.entro, 'var(--g-entro)') + columna(x0 + grosor + 2, m.salio, 'var(--g-salio)');
+    }).join('')}
+    <g>${meses.map((m, i) => {
+      if ((n - 1 - i) % cada) return '';
+      const [a, mm] = m.k.split('-');
+      const anio = i === 0 || mm === '01' ? `<tspan x="${cx(i)}" dy="13">${a}</tspan>` : '';
+      return `<g class="${i === sel ? 'g-sel' : ''}"><text class="mes" x="${cx(i)}" y="${tMes}" text-anchor="middle">${esc(mesCorto(m.k).split(' ')[0])}${anio}</text></g>`;
+    }).join('')}</g>
+    <text x="${izq}" y="${t2 - 10}" style="font-weight:600">Acumulado</text>
+    ${ticksA.map((v) => `<line x1="${izq}" x2="${W - der}" y1="${y2(v)}" y2="${y2(v)}" stroke="rgb(58 36 59 / ${v === 0 ? 0.25 : 0.08})" stroke-width="1"/><text x="${izq - 6}" y="${y2(v) + 4}" text-anchor="end">${corto(v)}</text>`).join('')}
+    <path d="M${cx(0)},${y2(0)}L${puntos.join('L')}L${cx(n - 1)},${y2(0)}Z" fill="var(--ciruela)" opacity="0.1"/>
+    <polyline points="${puntos.join(' ')}" fill="none" stroke="var(--ciruela)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${cx(sel)}" cy="${y2(meses[sel].acum)}" r="5" fill="var(--ciruela)" stroke="#fff" stroke-width="2"/>
+    ${sel !== n - 1 ? `<circle cx="${cx(n - 1)}" cy="${y2(ultimo.acum)}" r="4" fill="var(--ciruela)" stroke="#fff" stroke-width="2"/>` : ''}
+    ${meses.map((m, i) => `<rect data-mes="${i}" x="${izq + banda * i}" y="0" width="${banda}" height="${H}" fill="transparent"/>`).join('')}
+  </svg>`;
+
+  const m = meses[sel];
+  const b = m.entro - m.salio;
+  $('#grafica-detalle').innerHTML = `<b>${esc(nombreMes(m.k))}</b> · entró ${dinero(m.entro)} · salió ${dinero(m.salio)} · balance <b class="${b < 0 ? 'neg' : ''}">${conSigno(b)}</b> · acumulado <b class="${m.acum < 0 ? 'neg' : ''}">${conSigno(m.acum)}</b>`;
+}
+function elegirMes(e) {
+  const r = e.target.closest?.('#grafica-meses [data-mes]');
+  if (!r || !grafica) return;
+  const i = Number(r.dataset.mes);
+  if (i === grafica.sel) return;
+  grafica.sel = i;
+  dibujarGrafica();
+}
+document.addEventListener('click', elegirMes);
+document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') elegirMes(e); });
+let esperaRedibujo;
+window.addEventListener('resize', () => { clearTimeout(esperaRedibujo); esperaRedibujo = setTimeout(dibujarGrafica, 120); });
 
 function pintarMovimientos() {
   const delPeriodo = todos().filter((m) => enPeriodo(m));
@@ -584,9 +744,19 @@ function pintarMovimientos() {
     (sinAnotar ? `<button type="button" class="filtro" data-filtro-persona="__sin" aria-pressed="${filtroPersona === '__sin'}">Sin anotar <small>${sinAnotar}</small></button>` : '') +
     `<button type="button" class="filtro filtro--editar" data-editar-personas>Editar personas</button>`;
 
+  // Categorías: solo las que tienen movimientos en el periodo (y del tipo elegido), de la más usada a la menos
+  const claveCat = (m) => `${m.tipo}:${m.categoria || 'otro'}`;
+  const cats = agrupar(delPeriodo.filter(FILTROS[filtro][1]), claveCat);
+  if (filtroCat && !cats.has(filtroCat)) filtroCat = '';
+  const nombreDeClave = (k) => { const [t, c] = k.split(':'); return nombreCat({ tipo: t, categoria: c }); };
+  $('#filtros-cat').innerHTML = cats.size < 2 && !filtroCat ? '' :
+    `<button type="button" class="filtro" data-filtro-cat="" aria-pressed="${!filtroCat}">Todas las categorías</button>` +
+    [...cats.entries()].sort((a, b) => b[1].n - a[1].n).map(([k, r]) => `<button type="button" class="filtro" data-filtro-cat="${esc(k)}" aria-pressed="${filtroCat === k}">${esc(nombreDeClave(k))} <small>${r.n}</small></button>`).join('');
+
   const q = $('#buscar').value.trim().toLowerCase();
   const visibles = delPeriodo.filter((m) => FILTROS[filtro][1](m)
     && (!filtroPersona || (filtroPersona === '__sin' ? !m.auto && !nombrePersona(m.persona) : m.persona === filtroPersona))
+    && (!filtroCat || claveCat(m) === filtroCat)
     && (!q || [m.concepto, nombreCat(m), nombrePersona(m.persona), m.nota, METODOS[m.metodo]].join(' ').toLowerCase().includes(q)));
 
   const contenido = $('#contenido');
@@ -786,6 +956,10 @@ document.addEventListener('click', (e) => {
   else if (el.dataset.periodo) { periodo = el.dataset.periodo; mostrarEstado(resumenTexto()); pintar(); }
   else if ('filtro' in el.dataset) { filtro = el.dataset.filtro; pintar(); }
   else if ('filtroPersona' in el.dataset) { filtroPersona = el.dataset.filtroPersona; pintar(); }
+  else if ('filtroCat' in el.dataset) {
+    filtroCat = el.dataset.filtroCat; pintar();
+    document.querySelector('#filtros-cat [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   else if ('editarPersonas' in el.dataset) { pintarListaPersonas(); hojaPersonas.showModal(); }
   else if (el.dataset.abrir) abrirHoja(doc.movimientos.find((m) => m.id === el.dataset.abrir));
 });
