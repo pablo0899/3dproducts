@@ -13,11 +13,7 @@
 <link rel="stylesheet" href="taller.css?v=20261201b">
 <style>
   /* Figuras con nombre: lista de nombres, figura de cada uno, letra, vista previa y 3MF por placa */
-  @font-face { font-family: 'N-Pacifico'; src: url('fuentes/Pacifico-Regular.ttf'); font-display: swap; }
-  @font-face { font-family: 'N-Lobster'; src: url('fuentes/Lobster-Regular.ttf'); font-display: swap; }
-  @font-face { font-family: 'N-Mountains'; src: url('fuentes/MountainsofChristmas-Bold.ttf'); font-display: swap; }
-  @font-face { font-family: 'N-Sniglet'; src: url('fuentes/Sniglet-ExtraBold.ttf'); font-display: swap; }
-  /* Fuentes con licencia de pago: viven en fuentes-licencia/, que no está en git (ver CLAUDE.md) */
+  /* La única letra: Winter Wishes (licencia de pago, vive en fuentes-licencia/, que no está en git; ver CLAUDE.md) */
   @font-face { font-family: 'N-Winter'; src: url('fuentes-licencia/WinterWishes-Regular.ttf'); font-display: swap; }
 
   .sub { margin: 0; color: rgb(253 251 247 / 0.78); font-size: 0.9rem; max-width: 62ch; }
@@ -58,6 +54,7 @@
     font-size: 1.15rem; cursor: pointer;
   }
   .chip[aria-pressed='true'] { background: var(--ciruela); border-color: var(--ciruela); color: var(--marfil); }
+  .letra-unica { font-size: 1.6rem; line-height: 1.3; }
   .control { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; font-weight: 600; }
   .control input[type='range'] { flex: 1; accent-color: var(--berry-texto); }
   .control output { min-width: 3.5em; font-variant-numeric: tabular-nums; text-align: right; }
@@ -174,12 +171,10 @@ import { zipSync } from './vendor/fflate.module.js';
 import { mallaNombre, mapaLibre, leerFigura, acomodarEnPlacas, archivos3MF, CAMA } from './nombres.js?v=20261129';
 
 const LOCAL = 'prismatix-nombres-v1';
+// Una sola letra (2026-12-03, pedido del usuario: las piezas solo se hacen con Winter Wishes; se quitaron
+// Pacifico, Lobster, Mountains of Christmas y Sniglet). Queda como lista por si algún día vuelve otra.
+// DM Letter Studio: gratis solo para uso personal. Para vender piezas hace falta su licencia comercial
 const FUENTES = [
-  { id: 'pacifico', nombre: 'Pacifico', archivo: 'Pacifico-Regular.ttf', css: 'N-Pacifico' },
-  { id: 'lobster', nombre: 'Lobster', archivo: 'Lobster-Regular.ttf', css: 'N-Lobster' },
-  { id: 'mountains', nombre: 'Navideña', archivo: 'MountainsofChristmas-Bold.ttf', css: 'N-Mountains' },
-  { id: 'sniglet', nombre: 'Redonda', archivo: 'Sniglet-ExtraBold.ttf', css: 'N-Sniglet' },
-  // DM Letter Studio: gratis solo para uso personal. Para vender piezas hace falta su licencia comercial
   { id: 'winter', nombre: 'Winter Wishes', archivo: 'WinterWishes-Regular.ttf', carpeta: 'fuentes-licencia/', css: 'N-Winter',
     aviso: 'Winter Wishes es gratis solo para uso personal: para vender piezas con ella hay que comprar la licencia comercial de DM Letter Studio.' },
 ];
@@ -188,8 +183,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 let figuras = [];
 const porId = (id) => figuras.find((f) => f.id === id);
-let estado = { texto: '', figuras: [], fuente: 'pacifico', tamano: 100, sel: 0, porDefecto: 'christmas-tree', coloresFig: {} };
+let estado = { texto: '', figuras: [], fuente: 'winter', tamano: 100, sel: 0, porDefecto: 'christmas-tree', coloresFig: {} };
 try { estado = { ...estado, ...JSON.parse(localStorage.getItem(LOCAL) || '{}') }; } catch {}
+// Lo guardado antes puede traer una letra que ya no existe
+if (!FUENTES.some((f) => f.id === estado.fuente)) estado.fuente = FUENTES[0].id;
 // ?pedido=<id>: los nombres y figuras vienen de un pedido (Pedidos → "Generar 3MF"). En ese modo no se guarda la
 // lista en el navegador, para no pisar la que se escribió a mano; la letra, el tamaño y los colores sí
 const PEDIDO_ID = new URLSearchParams(location.search).get('pedido');
@@ -205,7 +202,7 @@ const fuentesCargadas = new Map();
 async function fuente(id) {
   if (!fuentesCargadas.has(id)) {
     const f = FUENTES.find((x) => x.id === id);
-    fuentesCargadas.set(id, fetch((f.carpeta || 'fuentes/') + f.archivo)
+    fuentesCargadas.set(id, fetch((f.carpeta || 'fuentes-licencia/') + f.archivo)
       .then((r) => { if (!r.ok) throw new Error(`No se encontró la letra ${f.nombre} (${r.status}).`); return r.arrayBuffer(); })
       .then((b) => opentype.parse(b)));
   }
@@ -259,7 +256,7 @@ async function pintarFilas() {
     const m = ms[i];
     const chico = m && m.alto < 6;   // con menos de 6 mm de alto las letras cuesta leerlas
     const texto = !m ? 'Sin letras para dibujar'
-      : m.seSale ? 'No cabe sin salirse de su espacio, ni moviéndolo ni reduciéndolo: prueba otra figura, otra letra o un nombre más corto.'
+      : m.seSale ? 'No cabe sin salirse de su espacio, ni moviéndolo ni reduciéndolo: prueba otra figura, un tamaño más chico o un nombre más corto.'
       : chico ? `Queda de ${m.alto.toFixed(1)} mm de alto (reducido al ${Math.round(m.escala * 100)}% para caber): puede costar leerlo. Prueba una figura con más espacio o un nombre más corto.`
       : `${m.ancho.toFixed(0)} × ${m.alto.toFixed(0)} mm${m.escala < 0.98 ? ` · reducido al ${Math.round(m.escala * 100)}%` : ''}${m.movido > 0.05 ? ` · movido ${m.movido.toFixed(1)} mm para no salirse` : ''}${m.grabado ? ' · grabado' : ''}`;
     return `<li class="fila" data-i="${i}" aria-current="${i === estado.sel}">
@@ -275,7 +272,10 @@ function pintarFiguras() {
     <img src="figuras/${f.id}.png" alt="" width="64" height="64" loading="lazy">${esc(f.nombre)}</button>`).join('');
 }
 function pintarFuentes() {
-  $('#fuentes').innerHTML = FUENTES.map((f) => `<button type="button" class="chip" data-fuente="${f.id}" aria-pressed="${f.id === estado.fuente}" style="font-family:'${f.css}',cursive">${f.nombre}</button>`).join('');
+  // Con una sola letra se muestra su nombre escrito con ella; con varias, pastillas para elegir
+  $('#fuentes').innerHTML = FUENTES.length === 1
+    ? `<span class="letra-unica" style="font-family:'${FUENTES[0].css}',cursive">${FUENTES[0].nombre}</span>`
+    : FUENTES.map((f) => `<button type="button" class="chip" data-fuente="${f.id}" aria-pressed="${f.id === estado.fuente}" style="font-family:'${f.css}',cursive">${f.nombre}</button>`).join('');
   const aviso = FUENTES.find((f) => f.id === estado.fuente)?.aviso;
   $('#aviso-fuente').hidden = !aviso;
   $('#aviso-fuente').textContent = aviso || '';
