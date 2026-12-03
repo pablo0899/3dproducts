@@ -88,6 +88,8 @@
     background: var(--blanco); font-size: 16px; font-variant-numeric: tabular-nums;
   }
   .en-linea { display: flex; flex-wrap: wrap; gap: 12px; }
+  .nuevo-extra { align-items: flex-end; gap: 8px; }
+  .fila .nm small .enlace-borrar { min-height: 0; padding: 0; font-size: inherit; }
   .vacia { color: var(--suave); font-size: 0.85rem; padding: 6px 2px; }
   @media (min-width: 520px) {
     .fila { grid-template-columns: minmax(0, 1fr) auto; }
@@ -341,6 +343,8 @@ const DEFAULTS = () => ({
     { id: 'paintkit', n: 'Kit de pintura y pincel', p: 60, q: 1, s: false },
     { id: 'magnet', n: 'Imán de neodimio', p: 4, q: 1, s: false },
     { id: 'ring', n: 'Argolla de llavero', p: 3, q: 1, s: false },
+    // Clickers personalizados: el switch mecánico que hace el clic (precio estimado por pieza, en bolsa de 50–100)
+    { id: 'switch', n: 'Switch mecánico (clicker)', p: 6, q: 1, s: false },
     { id: 'bag', n: 'Empaque (caja y papel)', p: 10, q: 1, s: true },
     { id: 'license', n: 'Licencia del modelo (por venta)', p: 0, q: 1, s: false },
     { id: 'box', n: 'Caja de regalo', p: 35, q: 1, s: false },
@@ -351,6 +355,15 @@ const DEFAULTS = () => ({
   margin: 60, marginCustom: 60, urgency: 0, volume: true, iva: false, isrOn: false, isr: 1, min: 80, round: true,
 });
 let S, actualizado = false;
+// Insumos guardados + los de fábrica que aún no tenían (los nuevos aparecen sin perder los precios que cambiaste).
+// Los que agregaste tú (custom) van al final y se conservan aunque cambien los precios de referencia
+function unirExtras(guardados, base) {
+  const g = Array.isArray(guardados) ? guardados : [];
+  const propios = g.filter((x) => x.custom);
+  const fabrica = base || g.filter((x) => !x.custom);
+  const ids = new Set(fabrica.map((x) => x.id));
+  return [...fabrica, ...DEFAULTS().extras.filter((x) => !ids.has(x.id)), ...propios];
+}
 try {
   const g = JSON.parse(localStorage.getItem(KEY) || 'null');
   const d = DEFAULTS();
@@ -360,10 +373,12 @@ try {
     const { qty, on, ship, shipPrices, pay, margin, urgency, volume, iva, min, round, rate, tasks } = g;
     S = Object.assign(d, JSON.parse(JSON.stringify({ qty, ship, shipPrices, pay, margin, urgency, volume, iva, min, round, rate, tasks })));
     S.on = Object.assign(d.on, on || {});
+    S.extras = unirExtras(g.extras, d.extras);
     actualizado = true;
   } else {
     S = Object.assign(d, g || {});
     S.on = Object.assign(DEFAULTS().on, (g && g.on) || {});
+    S.extras = unirExtras(S.extras);
   }
 } catch { S = DEFAULTS(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
@@ -385,6 +400,7 @@ const money = (v) => '$' + (Math.round(v * 100) / 100).toLocaleString('es-MX', {
 const money0 = (v) => '$' + Math.round(v).toLocaleString('es-MX');
 const num = (v, d = 0) => { const x = parseFloat(v); return isFinite(x) && x >= 0 ? x : d; };
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // ── Interfaz: cada factor de costo es un bloque con qué es, sus campos, su interruptor y la cuenta que hace ──
 const NOMBRES_ON = { mat: 'el material', print: 'la luz y el desgaste', machine: 'el tiempo de impresora', labor: 'tu tiempo', extras: 'los insumos', ship: 'el envío', pay: 'la comisión', profit: 'la ganancia' };
@@ -432,10 +448,12 @@ function render() {
     `<div class="chips">${chipsTareas}</div><div class="filas">${filasTareas || '<div class="vacia">Elige lo que lleva esta pieza.</div>'}</div>`);
 
   // ── Paso 3: insumos, envío y cobro ──
-  const chipsExtras = S.extras.map((x, i) => `<button class="chip multi" aria-pressed="${x.s}" data-tog="extras.${i}">${x.n}<small>$${x.p}</small></button>`).join('');
-  const filasExtras = S.extras.map((x, i) => x.s ? `<div class="fila"><div class="nm">${x.n}<small>Por pieza</small></div><div class="campos-fila">${fld('Cantidad', 'extras.' + i + '.q', x.q, 1)}${fld('$ c/u', 'extras.' + i + '.p', x.p)}</div></div>` : '').join('');
-  const insumos = factor('extras', 'Insumos', 'Lo que compras aparte para cada pieza: argollas, imanes, empaque, la licencia del modelo…',
-    `<div class="chips">${chipsExtras}</div><div class="filas">${filasExtras}</div>`);
+  const chipsExtras = S.extras.map((x, i) => `<button class="chip multi" aria-pressed="${x.s}" data-tog="extras.${i}">${esc(x.n)}<small>$${x.p}</small></button>`).join('');
+  const filasExtras = S.extras.map((x, i) => x.s ? `<div class="fila"><div class="nm">${esc(x.n)}<small>Por pieza${x.custom ? ` · <button type="button" class="enlace-borrar" data-quitar-extra="${i}">Quitar de la lista</button>` : ''}</small></div><div class="campos-fila">${fld('Cantidad', 'extras.' + i + '.q', x.q, 1)}${fld('$ c/u', 'extras.' + i + '.p', x.p)}</div></div>` : '').join('');
+  const insumos = factor('extras', 'Insumos', 'Lo que compras aparte para cada pieza: argollas, imanes, el switch de un clicker, empaque, la licencia del modelo…',
+    `<div class="chips">${chipsExtras}</div><div class="filas">${filasExtras}</div>
+    <div class="rotulo">¿Lleva otra pieza que compras aparte?</div>
+    <div class="en-linea nuevo-extra"><label class="fld fld--ancho"><span>Qué es</span><input type="text" id="extra-n" maxlength="60" placeholder="Keycap, resorte, cadena…" autocomplete="off"></label><label class="fld"><span>$ c/u</span><input type="number" min="0" step="any" inputmode="decimal" id="extra-p"></label><button type="button" class="chip" id="extra-agregar">Agregar</button></div>`);
   const chipsEnvio = Object.entries(SHIPS).map(([k, n]) => `<button class="chip" aria-pressed="${S.ship === k}" data-set="ship" data-val="${k}">${n}<small>$${S.shipPrices[k]}</small></button>`).join('');
   const envio = factor('ship', 'Envío', 'Se cobra una vez por pedido, sin ganancia encima.',
     `<div class="chips">${chipsEnvio}</div>${S.ship !== 'hand' ? `<div class="en-linea">${fld('Costo de la guía ($)', 'shipPrices.' + S.ship, S.shipPrices[S.ship], 1, true)}</div>` : ''}`);
@@ -624,9 +642,16 @@ document.addEventListener('click', (e) => {
     if (p === 'cost') S.on.machine = false;
     render(); return;
   }
+  if (b.dataset.quitarExtra) { S.extras.splice(+b.dataset.quitarExtra, 1); render(); return; }
+  if (b.id === 'extra-agregar') {
+    const n = $('extra-n').value.trim();
+    if (!n) { $('extra-n').focus(); toast('Escribe qué pieza es'); return; }
+    S.extras.push({ id: 'x-' + Date.now().toString(36), n, p: num($('extra-p').value), q: 1, s: true, custom: true });
+    render(); toast(n + ' agregado a los insumos'); return;
+  }
   if (b.id === 'q-minus') { S.qty = Math.max(1, num(S.qty, 1) - 1); render(); }
   if (b.id === 'q-plus') { S.qty = num(S.qty, 1) + 1; render(); }
-  if (b.id === 'reset') { const keep = { on: S.on, qty: S.qty }; S = Object.assign(DEFAULTS(), keep); render(); toast('Precios de referencia restablecidos'); }
+  if (b.id === 'reset') { const keep = { on: S.on, qty: S.qty }; const propios = S.extras.filter((x) => x.custom); S = Object.assign(DEFAULTS(), keep); S.extras.push(...propios); render(); toast('Precios de referencia restablecidos'); }
   if (b.id === 'copy') {
     // Este texto lo lee el cliente: sigue la regla del sitio (no se menciona impresión 3D ni filamentos)
     const l = S._last;
