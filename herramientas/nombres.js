@@ -301,10 +301,13 @@ export function extruir(piezas, z0, z1) {
   return { pos: new Float32Array(pos), tri: new Uint32Array(tri) };
 }
 
-// Cuánto se mete el nombre en relieve dentro de la base. Si empezara justo en la superficie, solo la tocaría y
-// en el slicer podía quedar "volando" (pasó con el hombre de jengibre, 2026-11-29): hundido 0.7 mm queda anclado.
-// Por arriba se ve igual (termina a la misma altura que el glaseado) y lo hundido no se ve: queda dentro de la galleta.
-export const HUNDIR_NOMBRE = 0.7;
+// Nombre en relieve igual que el proyecto original de Dave W (medido en "Ultimate Customisable Gift Tags.3mf",
+// 2026-12-04): empieza 0.015 mm dentro de la base (casi en la superficie) y mide 1 mm, así que sobresale 0.285 mm
+// del glaseado. Antes se hundía 0.7 mm en la base (por un aviso de "volando" del 2026-11-29, que venía de las
+// mallas de las figuras y se corrigió con los prismas el 2026-11-30): el blanco empezaba 0.7 mm antes y el
+// slicer hacía muchas más capas con cambio de color.
+export const HUNDIR_NOMBRE = 0.015;
+export const ALTO_NOMBRE = 1;
 
 // Pieza del nombre lista para la figura: relieve sobre la base, o grabado si así venía el original
 export function mallaNombre(fuente, figura, texto, tamano = 1, mapa = null) {
@@ -314,7 +317,7 @@ export function mallaNombre(fuente, figura, texto, tamano = 1, mapa = null) {
   const relieve = figura.altoTotal - figura.altoBase;
   const malla = grabado
     ? extruir(n.piezas, figura.altoTotal - relieve, figura.altoTotal + 0.4)   // se resta: deja ver la base
-    : extruir(n.piezas, Math.max(0.2, figura.altoBase - HUNDIR_NOMBRE), figura.altoTotal);
+    : extruir(n.piezas, figura.altoBase - HUNDIR_NOMBRE, figura.altoBase - HUNDIR_NOMBRE + ALTO_NOMBRE);
   return { ...n, ...malla, grabado };
 }
 
